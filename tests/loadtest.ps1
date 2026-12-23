@@ -22,5 +22,13 @@ foreach($d in 'System32','SysWOW64'){ foreach($as in 'current','normal'){
   # Windows ignores per-user COM registration in elevated programs, so only normal use has to pass. / 管理员程序会忽略当前用户的 COM 注册，因此只要求普通身份通过。
   if($r -notmatch 'PASS' -and $r -notmatch 'administrator'){ $bad++ }
 } }
+if($bad){ # where the registration points, without the user name / 注册表指向的位置，隐去用户名
+  $k=[Microsoft.Win32.RegistryKey]::OpenBaseKey('CurrentUser','Registry64').OpenSubKey('Software\Classes\CLSID\{3F6E2A54-9C1D-4B7E-8A35-D20C7B91E64F}\InprocServer32')
+  if($k){ $u=$k.GetValue('CodeBase'); $p=([Uri]$u).LocalPath; Write-Host "registered: $($u.Replace($env:USERNAME,'USER')); file exists: $(Test-Path -LiteralPath $p)"
+    Get-ChildItem "$env:LOCALAPPDATA\PptSvgEditable" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "installed: $($_.FullName.Replace($env:USERNAME,'USER')) $($_.Length)" }
+    Write-Host "LOCALAPPDATA: $($env:LOCALAPPDATA.Replace($env:USERNAME,'USER'))"
+    try{ [void][Reflection.Assembly]::LoadFrom($p).GetTypes(); Write-Host 'direct load: OK' }catch{ Write-Host "direct load: $($_.Exception.GetBaseException().Message)" }
+  }else{ Write-Host 'not registered' }
+}
 Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
 if($bad){ throw "$bad load tests failed" }
