@@ -43,7 +43,6 @@ PowerPoint 自带“转换为形状”，但转换后常常要花很多时间修
 1. 下载本仓库（**Code → Download ZIP**），解压整个文件夹。
 2. 保存并关闭 PowerPoint。
 3. 在解压后的文件夹里双击 **`Install.cmd`**。
-
 4. 打开 PowerPoint，功能区会多出“**SVG 可编辑**”选项卡。
 
 安装脚本只会把一个 DLL 复制到 `%LOCALAPPDATA%\PptSvgEditable`，并为当前 Windows 用户注册。要卸载时，关闭 PowerPoint，双击 **`Uninstall.cmd`**。
