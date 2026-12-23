@@ -10,13 +10,13 @@
 
 PPT SVG Editable is a PowerPoint add-in for people who draw figures in Origin, Matplotlib, Illustrator or Inkscape and finish them in slides. It turns an SVG picture into separate text, lines and shapes, and keeps it looking like the original.
 
-[![Demo: five figures being converted and edited](docs/demo.webp)](docs/demo.mp4)
+[![Demo: five figures being converted and edited, and one combined, scaled and split again](docs/demo.webp)](docs/demo.mp4)
 
-<p align="center"><a href="docs/demo.mp4"><b>Watch with sound (59 s, 1080p)</b></a></p>
+<p align="center"><a href="docs/demo.mp4"><b>Watch with sound (68 s, 1080p)</b></a></p>
 
 ## How it works
 
-![1. Make Editable. 2. Select Similar. 3. Edit as usual.](docs/images/workflow-en.png)
+![1. Make Editable. 2. Select Similar. 3. Edit as usual. 4. Combine to SVG.](docs/images/workflow-en.png)
 
 Everything happens on your computer. The add-in makes no network connections, and the original SVG file is never changed.
 
@@ -30,7 +30,9 @@ PowerPoint can already convert an SVG with *Convert to Shape*, but the result of
 |---|---|
 | Text can be clearly too small, or several times too large | Font sizes match the original |
 | Some superscripts and subscripts are swapped | They point the right way |
-| The figure shifts when the canvas does not start at 0,0, and lines drift by up to about 0.5 pt | Everything stays in place |
+| Round gradients turn into one flat color, and other gradients are stretched to the wrong place | Colors, direction and position match, and they stay editable PowerPoint gradients |
+| Pattern fills and arrowheads disappear, and the transparency of a group is lost | They are kept |
+| The figure shifts when the canvas does not start at 0,0, is slightly enlarged when its size is not a whole number, and lines drift by up to about 0.5 pt | Everything stays in place, also when the picture is rotated or flipped |
 | `±`, `°`, `×` and similar characters may switch to another font | They keep the font of the surrounding text |
 | One label may be split into several boxes | Adjoining pieces become one text box |
 | Everything sits inside nested groups | Every object is separate, named and selected |
@@ -102,7 +104,9 @@ You can help fill this table: install the add-in, close PowerPoint, run `powersh
 
 - Bitmaps embedded in an SVG stay pictures. You can move and crop them, but not edit what is inside.
 - Text that was converted to outlines before export stays a shape.
-- Filters, masks, complex clipping, line markers and some gradients depend on PowerPoint's own converter and may look slightly different.
+- Filters (such as blur and shadow), masks and complex clipping depend on PowerPoint's own converter and may look different.
+- Gradients become PowerPoint gradients with up to 10 colors, so very complex ones are simplified. An oval gradient is drawn as a round one. A pattern becomes a picture fill, and a gradient on text becomes PowerPoint's own version of it.
+- If the picture was cropped, the hidden parts appear again after converting. If it was mirrored, the text stays readable instead of mirrored. If it was stretched in one direction, rotated shapes inside it may look different.
 - Lines can look slightly thicker or thinner on screen after converting. PowerPoint rounds the width of a line to whole screen pixels when it draws shapes, but not when it draws an SVG picture. The stored width is the same, and the difference shrinks as you zoom in or export at a higher resolution.
 - Combining redraws the figure through PowerPoint's own SVG export. In the example figures, positions stay within about 0.2 pt of the original. Arrowheads on thin lines may come out slightly smaller. Charts, tables, placeholders and media cannot be combined. If a figure has been copied on the same slide, drag around the copy you want to combine.
 - After converting, PowerPoint's undo list still shows two steps. The add-in takes the second one for you, so the oversized text may flash by for a moment. This works until the presentation is closed.
@@ -115,12 +119,15 @@ You can help fill this table: install the add-in, close PowerPoint, run `powersh
 | File | Role |
 |---|---|
 | `src/Connect.cs` | Ribbon buttons and the conversion sequence |
+| `src/Paint.cs` | Gradients, patterns, arrowheads, transparency and canvas size |
+| `src/Outline.cs` | Reads SVG paths and transforms |
+| `src/Pose.cs` | Rotated, flipped and cropped pictures |
 | `src/Fixer.cs` | Font size, baseline, scripts, spacing, symbol fonts, canvas cropping |
 | `src/Arrange.cs` | Ungrouping, merging text, trimming pictures, naming, matching |
 | `src/Combine.cs` | Combines the pieces back into one SVG picture |
 | `src/OneUndo.cs` | Makes one Undo go straight back to the original |
 | `src/Shortcuts.cs` | Shortcut keys and their settings window |
-| `src/Package.cs` | Reads the original SVG's canvas from the presentation |
+| `src/Package.cs` | Reads the original SVG from the presentation and builds the temporary file used to apply fills |
 | `src/Confirm.cs` | Answers PowerPoint's confirmation box |
 | `src/Lang.cs` | Chinese and English interface text |
 | `src/Icons.cs`, `src/icons/` | Ribbon icons, drawn by `docs/brand/make_brand.py` |
