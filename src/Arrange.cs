@@ -32,18 +32,50 @@ namespace PptSvgEditable
             public double Angle, X, Y, End; // 沿文字方向的起点、基线、终点
             public float Size;              // 主字号
             public bool Plain;              // 只有一种格式、没有字符间距，可以并入前一段
+            public Origin From;             // 已知原文时，这一段出自哪里
+        }
+
+        class Origin { public int Text; public string Gap; } // 第几段原文，以及和前一段之间的空白
+
+        // 把拆开的文字和原文逐字对上（忽略空白）。只要有一处对不上就放弃，按一般的 SVG 处理。
+        static Dictionary<int, Origin> Match(List<PPT.Shape> shapes, string[] texts)
+        {
+            Dictionary<int, Origin> r = new Dictionary<int, Origin>();
+            int t = 0, at = 0;
+            foreach (PPT.Shape s in shapes)
+            {
+                if (!Fixer.IsText(s)) continue;
+                int from = at;
+                Origin o = null;
+                foreach (char c in s.TextFrame2.TextRange.Text)
+                {
+                    if (char.IsWhiteSpace(c)) continue;
+                    while (t < texts.Length && at < texts[t].Length && char.IsWhiteSpace(texts[t][at])) at++;
+                    if (o == null && t < texts.Length && at >= texts[t].Length)
+                    {
+                        t++; at = from = 0;
+                        while (t < texts.Length && at < texts[t].Length && char.IsWhiteSpace(texts[t][at])) at++;
+                    }
+                    if (t >= texts.Length || at >= texts[t].Length || texts[t][at] != c) return null;
+                    if (o == null) { o = new Origin(); o.Text = t; o.Gap = texts[t].Substring(from, at - from); r[s.Id] = o; }
+                    at++;
+                }
+            }
+            return r;
         }
 
         /// <summary>
         /// 很多软件把一个标签拆成好几段（−4 | × | 10 | − | 1 | 1）。首尾相接的合并成一个文本框，上下标用基线偏移表示。
         /// </summary>
-        public static List<PPT.Shape> MergeText(List<PPT.Shape> shapes)
+        public static List<PPT.Shape> MergeText(List<PPT.Shape> shapes, string[] texts)
         {
+            Dictionary<int, Origin> known = texts == null ? null : Match(shapes, texts);
             List<PPT.Shape> result = new List<PPT.Shape>();
             Piece cur = null;
             foreach (PPT.Shape s in shapes)
             {
                 Piece next = Fixer.IsText(s) ? Measure(s) : null;
+                if (next != null && known != null) known.TryGetValue(s.Id, out next.From);
                 if (cur != null && next != null && Joins(cur, next)) { Append(cur, next); continue; }
                 result.Add(s);
                 cur = next;
@@ -71,7 +103,12 @@ namespace PptSvgEditable
         {
             if (!b.Plain || Fixer.HasSpacing(a.Shape) || Math.Abs(a.Angle - b.Angle) > 0.001) return false;
             if (b.Size > a.Size * 1.05f) return false;
-            if (Math.Abs(b.X - a.End) > 0.1 * a.Size) return false;
+            if (a.From != null && b.From != null)
+            {
+                if (a.From.Text != b.From.Text || b.From.Gap.IndexOfAny(new char[] { '\r', '\n', '\v' }) >= 0) return false;
+                if (Math.Abs(b.X - a.End) > (0.2 + 0.7 * b.From.Gap.Length) * a.Size) return false; // 自动换行后的下一行
+            }
+            else if (Math.Abs(b.X - a.End) > 0.1 * a.Size) return false;
             double up = a.Y - b.Y;
             bool same = b.Size > a.Size * 0.95f;
             return same ? Math.Abs(up) < 0.03 * a.Size : Math.Abs(up) < 0.7 * a.Size;
@@ -83,6 +120,7 @@ namespace PptSvgEditable
             float[] box = Fixer.Box(s);
             Office.TextRange2 all = s.TextFrame2.TextRange, from = b.Shape.TextFrame2.TextRange;
             Office.Font2 f = from.Font;
+            if (b.From != null && b.From.Gap.Length > 0) { all.InsertAfter(b.From.Gap); all = s.TextFrame2.TextRange; }
             int at = all.Length + 1, len = from.Length;
             all.InsertAfter(from.Text);
             Office.Font2 n = s.TextFrame2.TextRange.get_Characters(at, len).Font;
@@ -176,7 +214,7 @@ namespace PptSvgEditable
             if (asIs < Difference(original, Render(slide))) { all.IncrementLeft(dx); all.IncrementTop(dy); }
         }
 
-        static PPT.ShapeRange Range(PPT.Slide slide, List<PPT.Shape> shapes)
+        public static PPT.ShapeRange Range(PPT.Slide slide, List<PPT.Shape> shapes)
         {
             HashSet<int> ids = new HashSet<int>();
             foreach (PPT.Shape s in shapes) ids.Add(s.Id);

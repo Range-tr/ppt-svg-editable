@@ -45,7 +45,7 @@ You need Windows and desktop PowerPoint 2019 or later, 64-bit or 32-bit. Adminis
 3. Double-click **`Install.cmd`** in the unzipped folder.
 4. Open PowerPoint. A new **SVG Editable** tab appears on the ribbon.
 
-The script copies one DLL to `%LOCALAPPDATA%\PptSvgEditable` and registers it for your Windows account only. To remove it, close PowerPoint and double-click **`Uninstall.cmd`**.
+The script copies one DLL to `%LOCALAPPDATA%\PptSvgEditable` and registers it for your Windows account only. If you change the shortcut keys, they are saved in the registry under `HKEY_CURRENT_USER\Software\PptSvgEditable`. To remove everything, close PowerPoint and double-click **`Uninstall.cmd`**.
 
 Windows may warn that the publisher is unknown, because the files are not signed. Both are short text files that you can open in Notepad to check. To go on, choose **Run**, or **More info → Run anyway**.
 
@@ -63,10 +63,21 @@ If every program on your computer runs as administrator (UAC is off, or you use 
 |---|---|
 | **Import SVG** | Picks SVG files, places them on the slide and converts them |
 | **Make Editable** | Converts the selected SVG. It can also fix oversized text in a figure you converted earlier with *Convert to Shape* |
+| **Combine to SVG** | Turns the pieces back into one SVG picture. Select any one object of the figure, or several objects to combine only those |
 | **Select Similar** | Selects everything on the slide that matches the selected object: text by size and color, lines and shapes by color and weight |
 | **Object List** | Opens PowerPoint's selection pane, where each object is listed by name |
+| **Shortcuts** | Shows and changes the shortcut keys |
 
-After converting, click an empty area and then click the object you want to edit. To move the whole figure, select all of it and press `Ctrl+G`; press `Ctrl+Shift+G` to separate it again.
+After converting, click an empty area and then click the object you want to edit.
+
+**To move or resize the whole figure**, click any object in it and choose **Combine to SVG**. Text and line widths then scale with the figure, which a `Ctrl+G` group does not do. Choose **Make Editable** to split it again at the new size.
+
+| Default shortcut | Command |
+|---|---|
+| `Ctrl+Alt+U` | Make Editable |
+| `Ctrl+Alt+G` | Combine to SVG |
+
+Pressing `Ctrl+Z` once after converting brings back the original SVG.
 
 The buttons are in Chinese when Office is in Chinese, and in English otherwise.
 
@@ -92,6 +103,8 @@ You can help fill this table: install the add-in, close PowerPoint, run `powersh
 - Bitmaps embedded in an SVG stay pictures. You can move and crop them, but not edit what is inside.
 - Text that was converted to outlines before export stays a shape.
 - Filters, masks, complex clipping, line markers and some gradients depend on PowerPoint's own converter and may look slightly different.
+- Combining redraws the figure through PowerPoint's own SVG export, so colors, positions and text may shift very slightly. Charts, tables, placeholders and media cannot be combined. If a figure has been copied on the same slide, drag around the copy you want to combine.
+- After converting, PowerPoint's undo list still shows two steps. The add-in takes the second one for you, so the oversized text may flash by for a moment. This works until the presentation is closed.
 - Text with custom letter spacing, or with visible gaps between its pieces, is not merged.
 
 ## Build
@@ -103,6 +116,9 @@ You can help fill this table: install the add-in, close PowerPoint, run `powersh
 | `src/Connect.cs` | Ribbon buttons and the conversion sequence |
 | `src/Fixer.cs` | Font size, baseline, scripts, spacing, symbol fonts, canvas cropping |
 | `src/Arrange.cs` | Ungrouping, merging text, trimming pictures, naming, matching |
+| `src/Combine.cs` | Combines the pieces back into one SVG picture |
+| `src/OneUndo.cs` | Makes one Undo go straight back to the original |
+| `src/Shortcuts.cs` | Shortcut keys and their settings window |
 | `src/Package.cs` | Reads the original SVG's canvas from the presentation |
 | `src/Confirm.cs` | Answers PowerPoint's confirmation box |
 | `src/Lang.cs` | Chinese and English interface text |

@@ -33,6 +33,14 @@ ICONS = {
     "list": f'<rect x="4" y="4.6" width="6" height="6" rx="1.4" fill="{CORAL}"/><circle cx="7" cy="16" r="3" fill="{TEAL}"/>'
             f'<path d="M7 21.6l3.4 5.8H3.6z" fill="{LINE}" stroke="{LINE}" stroke-width=".8"/>'
             f'<path d="M15 7.6h13M15 16h13M15 24.6h9" stroke="{LINE}" stroke-width="2.1"/>',
+    # separate shapes held together by one selection frame
+    "combine": f'<path d="M9 5.5h14M9 26.5h14M5.5 9v14M26.5 9v14" stroke="{CORAL}" stroke-width="1.6"/>'
+               f'<circle cx="13" cy="13.2" r="3.4" fill="{LINE}"/><rect x="15.6" y="15.4" width="7" height="7" rx="1.6" fill="{TEAL}"/>'
+               + node(5.5, 5.5) + node(26.5, 5.5) + node(5.5, 26.5) + node(26.5, 26.5),
+    # keyboard
+    "keys": f'<rect x="3" y="8" width="26" height="16.5" rx="3" stroke="{LINE}" stroke-width="1.8"/>'
+            f'<path d="M8 13h.01M13.3 13h.01M18.7 13h.01M24 13h.01M8 19.6h.01M24 19.6h.01" stroke="{LINE}" stroke-width="2.8"/>'
+            f'<path d="M12.6 19.6h6.8" stroke="{CORAL}" stroke-width="2.8"/>',
 }
 
 LOGO = '''<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1E2B4D"/><stop offset="1" stop-color="#0B1224"/></linearGradient>

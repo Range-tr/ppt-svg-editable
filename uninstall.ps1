@@ -11,7 +11,7 @@ foreach($hive in 'CurrentUser','LocalMachine'){
   }
   foreach($v in [Microsoft.Win32.RegistryView]::Registry64,[Microsoft.Win32.RegistryView]::Registry32){
     $u=[Microsoft.Win32.RegistryKey]::OpenBaseKey($hive,$v)
-    foreach($p in 'Software\Classes\PptSvgEditable.Connect','Software\Classes\CLSID\{3F6E2A54-9C1D-4B7E-8A35-D20C7B91E64F}',$addin){ $u.DeleteSubKeyTree($p,$false) }
+    foreach($p in 'Software\Classes\PptSvgEditable.Connect','Software\Classes\CLSID\{3F6E2A54-9C1D-4B7E-8A35-D20C7B91E64F}',$addin,'Software\PptSvgEditable'){ $u.DeleteSubKeyTree($p,$false) }
     $u.Close()
   }
   $root=$(if($hive -eq 'LocalMachine'){"$env:ProgramFiles\PptSvgEditable"}else{"$env:LOCALAPPDATA\PptSvgEditable"})

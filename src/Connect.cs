@@ -37,6 +37,10 @@ namespace PptSvgEditable
         readonly HashSet<int> done = new HashSet<int>();
         int current, idle, failed;
         float fl, ft, fw, fh, dx, dy;
+        OneUndo undo;
+        Shortcuts shortcuts;
+        Office.IRibbonUI ribbon;
+        string[] texts; // 由插件组合成的 SVG 里每段文字的原文
         byte[] look; // 转换前的画面，用来判断转换后有没有偏移
 
         [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
@@ -47,40 +51,64 @@ namespace PptSvgEditable
             // 让脚本和宏也能调用：Application.COMAddIns("PptSvgEditable.Connect").Object.ConvertSelection
             Office.COMAddIn self = addIn as Office.COMAddIn;
             if (self != null) self.Object = this;
+            undo = new OneUndo(app, delegate { return timer != null; });
+            shortcuts = new Shortcuts(app, delegate(int i) { if (i == Shortcuts.CombineToSvg) OnCombine(null); else OnConvert(null); });
+            if (ribbon != null) ribbon.Invalidate();
         }
 
         /// <summary>供脚本和宏调用。转换是异步的，等 Busy 变为 false 即完成。</summary>
         public void ConvertSelection() { OnConvert(null); }
+        public void CombineSelection() { OnCombine(null); }
         public bool Busy { get { return timer != null; } }
         public string Bits { get { return (IntPtr.Size * 8).ToString(); } }
 
-        public void OnDisconnection(int mode, ref Array custom) { Stop(); app = null; }
+        public void OnDisconnection(int mode, ref Array custom)
+        {
+            Stop();
+            if (undo != null) { undo.Dispose(); undo = null; }
+            if (shortcuts != null) { shortcuts.Dispose(); shortcuts = null; }
+            app = null;
+        }
         public void OnAddInsUpdate(ref Array custom) { }
         public void OnStartupComplete(ref Array custom) { }
         public void OnBeginShutdown(ref Array custom) { Stop(); }
 
         public string GetCustomUI(string id)
         {
-            return "<customUI xmlns='http://schemas.microsoft.com/office/2009/07/customui'><ribbon><tabs>"
+            return "<customUI xmlns='http://schemas.microsoft.com/office/2009/07/customui' onLoad='OnRibbon'><ribbon><tabs>"
                 + "<tab id='pseTab' label='" + Lang.Title + "'><group id='pseConvert' label='" + Lang.T("转换", "Convert") + "'>"
                 + Button("pseImport", "import", "OnImport", Lang.T("导入 SVG", "Import SVG"),
                     Lang.T("选择 SVG 文件，插入本页并转为可编辑对象。", "Pick SVG files, insert them on this slide and make them editable."))
                 + Button("pseMake", "make", "OnConvert", Lang.T("转为可编辑", "Make Editable"),
                     Lang.T("转换选中的 SVG。如果已经用 PPT 自带的“转换为形状”转换过、文字变得很大，选中它再点击也可以修复。",
                            "Convert the selected SVG. Also repairs text that became far too large after PowerPoint's own Convert to Shape."))
+                + Button("pseCombine", "combine", "OnCombine", Lang.T("组合为 SVG", "Combine to SVG"),
+                    Lang.T("把拆开的图重新组合成一张 SVG，方便整体移动和缩放，文字和线条会一起变。选中图里任意一个对象即可；选中多个对象时，只组合选中的部分。需要修改时再点“转为可编辑”。",
+                           "Turn the pieces back into one SVG picture, so that text and lines scale with it. Select any one object of the figure, or several objects to combine only those. Use Make Editable to split it again."))
                 + "</group><group id='pseSelect' label='" + Lang.T("选择", "Select") + "'>"
                 + Button("pseAlike", "similar", "OnAlike", Lang.T("选择同类", "Select Similar"),
                     Lang.T("先选中一个对象再点击，选中本页所有同类对象。文字按字号和颜色匹配，线条和形状按颜色和粗细匹配。",
                            "Select one object first. Text is matched by size and color; lines and shapes by color and weight."))
                 + Button("pseList", "list", "OnList", Lang.T("对象列表", "Object List"),
                     Lang.T("列出本页全部对象，点名称即可选中，适合太小或重叠的对象。", "List every object on this slide; click a name to select it. Handy for tiny or overlapping objects."))
+                + "</group><group id='pseSettings' label='" + Lang.T("设置", "Settings") + "'>"
+                + Button("pseKeys", "keys", "OnKeys", Lang.T("快捷键", "Shortcuts"),
+                    Lang.T("查看和修改“转为可编辑”和“组合为 SVG”的快捷键。", "See and change the shortcuts for Make Editable and Combine to SVG."))
                 + "</group></tab></tabs></ribbon></customUI>";
+        }
+
+        // 提示里写上当前的快捷键
+        public void OnRibbon(Office.IRibbonUI r) { ribbon = r; }
+        public string OnTip(Office.IRibbonControl c)
+        {
+            string name = c.Id == "pseMake" ? Lang.T("转为可编辑", "Make Editable") : Lang.T("组合为 SVG", "Combine to SVG");
+            return shortcuts == null ? name : name + " (" + shortcuts.Text(c.Id == "pseMake" ? Shortcuts.MakeEditable : Shortcuts.CombineToSvg) + ")";
         }
 
         static string Button(string id, string icon, string action, string label, string tip)
         {
             return "<button id='" + id + "' label='" + label + "' size='large' tag='" + icon + "' getImage='OnImage' onAction='" + action
-                + "' screentip='" + label + "' supertip='" + tip.Replace("'", "&apos;") + "'/>";
+                + (id == "pseMake" || id == "pseCombine" ? "' getScreentip='OnTip" : "' screentip='" + label) + "' supertip='" + tip.Replace("'", "&apos;") + "'/>";
         }
 
         public object OnImage(Office.IRibbonControl c) { return Icons.Get(c.Tag); }
@@ -131,6 +159,39 @@ namespace PptSvgEditable
                 int fixedCount = Fixer.Repair(others);
                 if (ids.Count > 0) Start(s, ids);
                 else if (fixedCount == 0) Tell(Lang.T("选中的内容里没有 SVG，也没有需要修复的文字。", "The selection contains no SVG and no text that needs repair."));
+            });
+        }
+
+        public void OnCombine(Office.IRibbonControl c)
+        {
+            Guard(delegate
+            {
+                if (timer != null) return;
+                PPT.Slide s = CurrentSlide();
+                PPT.Selection sel = app.ActiveWindow.Selection;
+                List<PPT.Shape> parts = new List<PPT.Shape>();
+                if (sel.Type == PPT.PpSelectionType.ppSelectionShapes || sel.Type == PPT.PpSelectionType.ppSelectionText)
+                    foreach (PPT.Shape x in sel.ShapeRange) parts.Add(x);
+                if (parts.Count == 1 && parts[0].Type != Office.MsoShapeType.msoGroup)
+                {
+                    if (Fixer.IsSvg(parts[0])) { Tell(Lang.T("选中的已经是一张 SVG 图片。", "The selected object is already an SVG picture.")); return; }
+                    parts = Combine.Figure(s, parts[0]);
+                    if (parts == null) { Tell(Lang.T("这张图在本页有不止一份，请拖动鼠标框选要组合的那一份。", "There is more than one copy of this figure on the slide. Drag around the one to combine.")); return; }
+                }
+                if (parts.Count == 0) { Tell(Lang.T("请先选中图里的任意一个对象，或者框选要组合的全部对象。", "Select any object of a converted figure, or select all the objects to combine.")); return; }
+                foreach (PPT.Shape x in parts)
+                    if (!Combine.Allowed(x)) { Tell(Lang.T("选中的内容里有图表、表格、占位符或媒体，不能组合成 SVG：", "Charts, tables, placeholders and media cannot be combined to SVG: ") + x.Name); return; }
+                app.StartNewUndoEntry();
+                try { Combine.Run(s, parts).Select(Office.MsoTriState.msoTrue); }
+                catch (Exception) { try { app.CommandBars.ExecuteMso("Undo"); } catch (COMException) { } throw; } // 恢复原样
+            });
+        }
+
+        public void OnKeys(Office.IRibbonControl c)
+        {
+            Guard(delegate
+            {
+                if (shortcuts.Edit(new string[] { Lang.T("转为可编辑", "Make Editable"), Lang.T("组合为 SVG", "Combine to SVG") }) && ribbon != null) ribbon.Invalidate();
             });
         }
 
@@ -211,6 +272,7 @@ namespace PptSvgEditable
                         if (v != null) { dx = v[0] * fw / v[2]; dy = v[1] * fh / v[3]; }
                         if (dx != 0 || dy != 0) look = Arrange.Render(slide);
                     }
+                    texts = Combine.Texts(g);
                     before = Ids(); current = g.Id; idle = 0;
                     FocusSlide();
                     g.Select(Office.MsoTriState.msoTrue);
@@ -226,15 +288,19 @@ namespace PptSvgEditable
                 List<PPT.Shape> made = new List<PPT.Shape>();
                 foreach (PPT.Shape x in slide.Shapes) if (x.Id == current || !before.Contains(x.Id)) made.Add(x);
                 if (made.Count == 0) { if (++idle > 100) { current = 0; failed++; } return; }
+                int svg = current, raw = made[0].Id; // 原图编号，以及刚拆开时的编号
+                string name = made[0].Name;
                 current = 0;
                 made = Arrange.Flatten(made);
                 Fixer.FixConverted(made); // 先修好文字再比较位置，否则过大的文字会盖住画面
                 if (look != null) { Arrange.UndoOffset(slide, look, made, dx, dy); look = null; }
                 Fixer.CropToCanvas(made, fl, ft, fw, fh);
-                made = Arrange.MergeText(made);
+                made = Arrange.MergeText(made, texts);
                 Arrange.TrimPictures(made);
                 Arrange.LowerPictures(slide, made);
                 Arrange.Name(made);
+                Combine.Mark(made);
+                undo.Add(slide.SlideID, svg, raw, name);
                 foreach (PPT.Shape x in made) done.Add(x.Id);
                 if (queue.Count == 0) SelectIds(done); // 全部选中，直接看到有哪些可编辑的对象
             }

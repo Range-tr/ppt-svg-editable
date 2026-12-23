@@ -22,6 +22,11 @@ try{
   if(-not $add.Connect){ throw 'PowerPoint did not load the add-in. / PowerPoint 没有加载插件。' }
   $tool=$add.Object
   Say "PowerPoint $($app.Version).$($app.Build), $(Tool Bits)-bit, interface language $($app.LanguageSettings.LanguageID(2)), Windows $([Environment]::OSVersion.Version)"
+  function Convert-Svg($g){
+    $app.ActiveWindow.Panes(2).Activate(); $g.Select(); $w=[Diagnostics.Stopwatch]::StartNew(); [void](Tool ConvertSelection InvokeMethod); $busy=$true
+    while($busy -and $w.Elapsed.TotalSeconds -lt 60){ Start-Sleep -m 200; try{ $busy=Tool Busy }catch{} }
+    if($busy){ throw 'timeout' }; $w.Elapsed.TotalSeconds
+  }
   $pres=$app.Presentations.Add(-1); $i=0
   foreach($c in $cases){ $i++
     try{
@@ -29,12 +34,17 @@ try{
       $g.LockAspectRatio=-1; $k=[Math]::Min($pres.PageSetup.SlideWidth/$g.Width,$pres.PageSetup.SlideHeight/$g.Height)*.96; $g.Width=$g.Width*$k
       $g.Left=($pres.PageSetup.SlideWidth-$g.Width)/2; $g.Top=($pres.PageSetup.SlideHeight-$g.Height)/2
       $s.Export("$tmp\a$i.png",'PNG',1280,720)
-      $app.ActiveWindow.View.GotoSlide($i); $app.ActiveWindow.Panes(2).Activate(); $g.Select()
-      $w=[Diagnostics.Stopwatch]::StartNew(); [void](Tool ConvertSelection InvokeMethod); $busy=$true
-      while($busy -and $w.Elapsed.TotalSeconds -lt 60){ Start-Sleep -m 200; try{ $busy=Tool Busy }catch{} }
+      $app.ActiveWindow.View.GotoSlide($i); $app.StartNewUndoEntry(); $sec=Convert-Svg $g
       $n=$s.Shapes.Count; $s.Export("$tmp\b$i.png",'PNG',1280,720); $d=[Compare]::Diff("$tmp\a$i.png","$tmp\b$i.png")
-      $ok=(-not $busy) -and $n -gt 1 -and $d -le $limit; if(-not $ok){$fail++}
-      Say ("{0}  {1,-16} objects {2,3} (reference {3,3})  difference {4:0.00}  {5:0.0} s" -f $(if($ok){'PASS'}else{'FAIL'}),$c[0],$n,$c[1],$d,$w.Elapsed.TotalSeconds)
+      $ok=$n -gt 1 -and $d -le $limit
+      # one Undo must bring back the picture / 撤销一次应当回到原图
+      $app.CommandBars.ExecuteMso('Undo'); for($j=0;$j -lt 20 -and $s.Shapes(1).Type -ne 28;$j++){ Start-Sleep -m 200 }; $undo=$s.Shapes.Count -eq 1 -and $s.Shapes(1).Type -eq 28
+      $app.CommandBars.ExecuteMso('RedoOrRepeat'); for($j=0;$j -lt 20 -and $s.Shapes.Count -ne $n;$j++){ Start-Sleep -m 200 }; $undo=$undo -and $s.Shapes.Count -eq $n
+      # combine to SVG, then split again / 组合为 SVG，再拆开
+      $s.Shapes(1).Select(); [void](Tool CombineSelection InvokeMethod); $svg=$s.Shapes.Count -eq 1 -and $s.Shapes(1).Type -eq 28
+      $s.Export("$tmp\c$i.png",'PNG',1280,720); $d2=[Compare]::Diff("$tmp\b$i.png","$tmp\c$i.png"); [void](Convert-Svg $s.Shapes(1)); $n2=$s.Shapes.Count
+      $ok=$ok -and $undo -and $svg -and $d2 -le $limit -and $n2 -ge $n*.95; if(-not $ok){$fail++}
+      Say ("{0}  {1,-16} objects {2,3} (reference {3,3})  difference {4:0.00}  {5:0.0} s  undo {6}  combined {7} {8:0.00}  split again {9}" -f $(if($ok){'PASS'}else{'FAIL'}),$c[0],$n,$c[1],$d,$sec,$undo,$svg,$d2,$n2)
     }catch{ $fail++; Say "FAIL  $($c[0])  $($_.Exception.GetType().Name) 0x$('{0:X8}' -f $_.Exception.HResult)" }
   }
   $pres.Saved=-1; $pres.Close()

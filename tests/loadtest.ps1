@@ -8,7 +8,7 @@ if($Report){
     $o=New-Object -ComObject PptSvgEditable.Connect
     $t=([AppDomain]::CurrentDomain.GetAssemblies() | Where-Object { $_.GetName().Name -eq 'PptSvgEditable' }).GetType('PptSvgEditable.Connect')
     $n=([xml]$t.GetMethod('GetCustomUI').Invoke([Activator]::CreateInstance($t),@('x'))).GetElementsByTagName('button').Count
-    $r+=$(if($n -eq 4){'PASS'}else{"FAIL, $n buttons"})
+    $r+=$(if($n -eq 6){'PASS'}else{"FAIL, $n buttons"})
   }catch{ $r+="FAIL, 0x$('{0:X8}' -f $_.Exception.HResult) $($_.Exception.GetBaseException().Message)" }
   [IO.File]::WriteAllText($Report,$r); exit
 }
