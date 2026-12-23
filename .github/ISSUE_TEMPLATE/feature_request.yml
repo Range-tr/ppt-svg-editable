@@ -1,0 +1,10 @@
+name: Suggestion / 建议
+description: Something the add-in should do / 希望插件增加的功能
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do? / 你想完成什么操作？
+    validations:
+      required: true

@@ -1,0 +1,121 @@
+<p align="center"><img src="docs/images/banner-en.png" alt="PPT SVG Editable: turn SVG figures into text, lines and shapes you can edit right on the slide" width="100%"></p>
+
+<p align="center">
+<a href="LICENSE.md"><img alt="License: PolyForm Noncommercial" src="https://img.shields.io/badge/license-Noncommercial-12A594?style=flat-square"></a>
+<img alt="PowerPoint: 2019 or later" src="https://img.shields.io/badge/PowerPoint-2019_or_later-F4603E?style=flat-square">
+<img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-2B4690?style=flat-square">
+</p>
+
+<p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a><br><br><a href="#install">Install</a> · <a href="#use">Use</a> · <a href="docs/demo.mp4">Watch the video</a> · <a href="#limits">Limits</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
+
+PPT SVG Editable is a PowerPoint add-in for people who draw figures in Origin, Matplotlib, Illustrator or Inkscape and finish them in slides. It turns an SVG picture into separate text, lines and shapes, and keeps it looking like the original.
+
+[![Demo: five figures being converted and edited](docs/demo.webp)](docs/demo.mp4)
+
+<p align="center"><a href="docs/demo.mp4"><b>Watch with sound (59 s, 1080p)</b></a></p>
+
+## How it works
+
+![1. Make Editable. 2. Select Similar. 3. Edit as usual.](docs/images/workflow-en.png)
+
+Everything happens on your computer. The add-in makes no network connections, and the original SVG file is never changed.
+
+## Why not the built-in conversion?
+
+PowerPoint can already convert an SVG with *Convert to Shape*, but the result often needs a lot of repair. This add-in runs that same conversion and then corrects what goes wrong. Figures exported from Origin show the biggest difference: the built-in conversion enlarges the text several times and piles it up.
+
+![Three figures, each shown as the original, after the built-in conversion and with this add-in](docs/images/comparison-en.png)
+
+| After the built-in conversion | With this add-in |
+|---|---|
+| Text can be clearly too small, or several times too large | Font sizes match the original |
+| Some superscripts and subscripts are swapped | They point the right way |
+| The figure shifts when the canvas does not start at 0,0 | It stays in place |
+| `±`, `°`, `×` and similar characters may switch to another font | They keep the font of the surrounding text |
+| One label may be split into several boxes | Adjoining pieces become one text box |
+| Everything sits inside nested groups | Every object is separate, named and selected |
+| A confirmation box appears each time, and a second one for complex figures | They are answered for you (you are still asked above 2,000 shapes) |
+
+## Install
+
+You need Windows and desktop PowerPoint 2019 or later, 64-bit or 32-bit. Administrator rights are not required. See [which versions have been tested](#versions).
+
+1. Download this repository (**Code → Download ZIP**) and unzip it.
+2. Close PowerPoint.
+3. Open PowerShell in the unzipped folder and run:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\install.ps1
+   ```
+
+4. Open PowerPoint. A new **SVG Editable** tab appears on the ribbon.
+
+The script copies one DLL to `%LOCALAPPDATA%\PptSvgEditable` and registers it for your Windows account only. To remove it, close PowerPoint and run `uninstall.ps1` the same way.
+
+## Use
+
+| Button | What it does |
+|---|---|
+| **Import SVG** | Picks SVG files, places them on the slide and converts them |
+| **Make Editable** | Converts the selected SVG. It can also fix oversized text in a figure you converted earlier with *Convert to Shape* |
+| **Select Similar** | Selects everything on the slide that matches the selected object: text by size and color, lines and shapes by color and weight |
+| **Object List** | Opens PowerPoint's selection pane, where each object is listed by name |
+
+After converting, click an empty area and then click the object you want to edit. To move the whole figure, select all of it and press `Ctrl+G`; press `Ctrl+Shift+G` to separate it again.
+
+The buttons are in Chinese when Office is in Chinese, and in English otherwise.
+
+Try it with the files in [`examples`](examples). They include a figure exported from Origin, public domain artwork, and a research figure and a flowchart with invented data. See [sources and licenses](examples/README.md).
+
+## Versions
+
+| PowerPoint | Status |
+|---|---|
+| Microsoft 365, 64-bit, Chinese interface | Tested with every example |
+| Microsoft 365, 64-bit, English buttons | Tested, but not with an English copy of Office |
+| 32-bit | Installer support added. The add-in converted every example correctly in a 32-bit process, but has not run inside a real 32-bit PowerPoint |
+| 2019, 2021, 2024 for Windows | Should work, because they include *Convert to Shape*. Not tested yet |
+| 2016 and earlier | Not supported: no *Convert to Shape* for SVG |
+| Mac, web, WPS | Not supported: this type of add-in does not run on Mac or the web, and WPS has not been tested |
+
+You can help fill this table: install the add-in, close PowerPoint, run `powershell -ExecutionPolicy Bypass -File .\tests\selftest.ps1`, and post `tests\report.txt` in an [issue](../../issues/new/choose). The report has no names or file paths.
+
+## Limits
+
+- Bitmaps embedded in an SVG stay pictures. You can move and crop them, but not edit what is inside.
+- Text that was converted to outlines before export stays a shape.
+- Filters, masks, complex clipping, line markers and some gradients depend on PowerPoint's own converter and may look slightly different.
+- Text with custom letter spacing, or with visible gaps between its pieces, is not merged.
+
+## Build
+
+`build.ps1` compiles `src` into `dist\PptSvgEditable.dll`. It uses the C# compiler included with Windows and the Office interop assemblies installed with desktop Office, so there is nothing else to download.
+
+| File | Role |
+|---|---|
+| `src/Connect.cs` | Ribbon buttons and the conversion sequence |
+| `src/Fixer.cs` | Font size, baseline, scripts, spacing, symbol fonts, canvas cropping |
+| `src/Arrange.cs` | Ungrouping, merging text, trimming pictures, naming, matching |
+| `src/Package.cs` | Reads the original SVG's canvas from the presentation |
+| `src/Confirm.cs` | Answers PowerPoint's confirmation box |
+| `src/Lang.cs` | Chinese and English interface text |
+| `src/Icons.cs`, `src/icons/` | Ribbon icons, drawn by `docs/brand/make_brand.py` |
+
+## Reporting a problem
+
+[Open an issue](../../issues/new/choose) and attach the SVG, a screenshot of the result and your PowerPoint version. Remove unpublished or private data first; a small file that shows the same problem is ideal.
+
+## Credits
+
+In the video, waiting during conversion was cut, and the pointer and camera zoom were added afterwards. The voice was generated with the open source [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) model, and the music was synthesized for this project. Example artwork is credited in [`examples`](examples/README.md).
+
+The code was written with the help of Claude (Anthropic). This project is not affiliated with Microsoft, OriginLab or Adobe.
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md). You may use, change and share this add-in for free for any noncommercial purpose, as long as you pass on the license and its copyright notice.
+
+- **Allowed:** personal study and hobby projects, and use by schools, universities, public research organizations, charities and government institutions.
+- **Not allowed:** selling it, building it into a paid product or service, or using it for commercial work.
+
+The source code is public, but because commercial use is not allowed this is not an "open source" license in the usual sense. Artwork by other people in [`examples`](examples/README.md) keeps its own license. This summary is only a guide; the license text decides.

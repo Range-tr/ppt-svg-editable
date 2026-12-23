@@ -1,0 +1,282 @@
+﻿// 插件入口：功能区按钮，以及调用 PowerPoint 自带的 SVG 转换并修复结果。
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+using Office = Microsoft.Office.Core;
+using PPT = Microsoft.Office.Interop.PowerPoint;
+
+[assembly: AssemblyTitle("PptSvgEditable")]
+[assembly: AssemblyProduct("PPT SVG Editable")]
+[assembly: AssemblyDescription("Turns SVG pictures into editable PowerPoint objects")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
+
+namespace PptSvgEditable
+{
+    [ComImport, Guid("B65AD801-ABAF-11D0-BB8B-00A0C90F2744"), InterfaceType(ComInterfaceType.InterfaceIsDual)]
+    public interface IDTExtensibility2
+    {
+        [DispId(1)] void OnConnection([MarshalAs(UnmanagedType.IDispatch)] object app, int mode, [MarshalAs(UnmanagedType.IDispatch)] object addIn, [MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_VARIANT)] ref Array custom);
+        [DispId(2)] void OnDisconnection(int mode, [MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_VARIANT)] ref Array custom);
+        [DispId(3)] void OnAddInsUpdate([MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_VARIANT)] ref Array custom);
+        [DispId(4)] void OnStartupComplete([MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_VARIANT)] ref Array custom);
+        [DispId(5)] void OnBeginShutdown([MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_VARIANT)] ref Array custom);
+    }
+
+    [ComVisible(true), Guid("3F6E2A54-9C1D-4B7E-8A35-D20C7B91E64F"), ProgId("PptSvgEditable.Connect"), ClassInterface(ClassInterfaceType.AutoDispatch)]
+    public class Connect : StandardOleMarshalObject /* 外部调用一律回到 PowerPoint 主线程 */, IDTExtensibility2, Office.IRibbonExtensibility
+    {
+        PPT.Application app;
+        Timer timer;
+        Confirm confirm;
+        readonly Queue<int> queue = new Queue<int>();
+        PPT.Slide slide;
+        HashSet<int> before;
+        readonly HashSet<int> done = new HashSet<int>();
+        int current, idle, failed;
+        float fl, ft, fw, fh, dx, dy;
+
+        [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
+
+        public void OnConnection(object a, int mode, object addIn, ref Array custom) 
+        {
+            app = (PPT.Application)a; Lang.Init(app);
+            // 让脚本和宏也能调用：Application.COMAddIns("PptSvgEditable.Connect").Object.ConvertSelection
+            Office.COMAddIn self = addIn as Office.COMAddIn;
+            if (self != null) self.Object = this;
+        }
+
+        /// <summary>供脚本和宏调用。转换是异步的，等 Busy 变为 false 即完成。</summary>
+        public void ConvertSelection() { OnConvert(null); }
+        public bool Busy { get { return timer != null; } }
+        public string Bits { get { return (IntPtr.Size * 8).ToString(); } }
+
+        public void OnDisconnection(int mode, ref Array custom) { Stop(); app = null; }
+        public void OnAddInsUpdate(ref Array custom) { }
+        public void OnStartupComplete(ref Array custom) { }
+        public void OnBeginShutdown(ref Array custom) { Stop(); }
+
+        public string GetCustomUI(string id)
+        {
+            return "<customUI xmlns='http://schemas.microsoft.com/office/2009/07/customui'><ribbon><tabs>"
+                + "<tab id='pseTab' label='" + Lang.Title + "'><group id='pseConvert' label='" + Lang.T("转换", "Convert") + "'>"
+                + Button("pseImport", "import", "OnImport", Lang.T("导入 SVG", "Import SVG"),
+                    Lang.T("选择 SVG 文件，插入本页并转为可编辑对象。", "Pick SVG files, insert them on this slide and make them editable."))
+                + Button("pseMake", "make", "OnConvert", Lang.T("转为可编辑", "Make Editable"),
+                    Lang.T("转换选中的 SVG。如果已经用 PPT 自带的“转换为形状”转换过、文字变得很大，选中它再点击也可以修复。",
+                           "Convert the selected SVG. Also repairs text that became far too large after PowerPoint's own Convert to Shape."))
+                + "</group><group id='pseSelect' label='" + Lang.T("选择", "Select") + "'>"
+                + Button("pseAlike", "similar", "OnAlike", Lang.T("选择同类", "Select Similar"),
+                    Lang.T("先选中一个对象再点击，选中本页所有同类对象。文字按字号和颜色匹配，线条和形状按颜色和粗细匹配。",
+                           "Select one object first. Text is matched by size and color; lines and shapes by color and weight."))
+                + Button("pseList", "list", "OnList", Lang.T("对象列表", "Object List"),
+                    Lang.T("列出本页全部对象，点名称即可选中，适合太小或重叠的对象。", "List every object on this slide; click a name to select it. Handy for tiny or overlapping objects."))
+                + "</group></tab></tabs></ribbon></customUI>";
+        }
+
+        static string Button(string id, string icon, string action, string label, string tip)
+        {
+            return "<button id='" + id + "' label='" + label + "' size='large' tag='" + icon + "' getImage='OnImage' onAction='" + action
+                + "' screentip='" + label + "' supertip='" + tip.Replace("'", "&apos;") + "'/>";
+        }
+
+        public object OnImage(Office.IRibbonControl c) { return Icons.Get(c.Tag); }
+
+        public void OnImport(Office.IRibbonControl c)
+        {
+            Guard(delegate
+            {
+                PPT.Slide s = CurrentSlide();
+                string[] files;
+                using (OpenFileDialog d = new OpenFileDialog())
+                {
+                    d.Filter = "SVG|*.svg"; d.Multiselect = true; d.Title = Lang.T("导入 SVG", "Import SVG");
+                    if (d.ShowDialog() != DialogResult.OK) return;
+                    files = d.FileNames;
+                }
+                app.StartNewUndoEntry();
+                PPT.PageSetup ps = ((PPT.Presentation)s.Parent).PageSetup;
+                List<int> ids = new List<int>();
+                foreach (string f in files)
+                {
+                    PPT.Shape g;
+                    try { g = s.Shapes.AddPicture(f, Office.MsoTriState.msoFalse, Office.MsoTriState.msoTrue, 0, 0, -1, -1); }
+                    catch (Exception) { Tell(Lang.T("PowerPoint 无法打开这个文件。需要 PowerPoint 2019 或更新的版本，文件也要是有效的 SVG：", "PowerPoint could not open this file. It must be a valid SVG, and PowerPoint 2019 or later is needed: ") + System.IO.Path.GetFileName(f)); continue; }
+                    g.LockAspectRatio = Office.MsoTriState.msoTrue;
+                    float k = Math.Min(ps.SlideWidth / g.Width, ps.SlideHeight / g.Height);
+                    if (k < 1) g.Width = g.Width * k;
+                    g.Left = (ps.SlideWidth - g.Width) / 2; g.Top = (ps.SlideHeight - g.Height) / 2;
+                    ids.Add(g.Id);
+                }
+                Start(s, ids);
+            });
+        }
+
+        public void OnConvert(Office.IRibbonControl c)
+        {
+            Guard(delegate
+            {
+                PPT.Selection sel = app.ActiveWindow.Selection;
+                if (sel.Type != PPT.PpSelectionType.ppSelectionShapes && sel.Type != PPT.PpSelectionType.ppSelectionText)
+                { Tell(Lang.T("请先选中一个 SVG 图形。", "Select an SVG picture first.")); return; }
+                PPT.Slide s = CurrentSlide();
+                app.StartNewUndoEntry();
+                List<int> ids = new List<int>();
+                List<PPT.Shape> others = new List<PPT.Shape>();
+                foreach (PPT.Shape x in sel.ShapeRange)
+                    if (Fixer.IsSvg(x)) ids.Add(x.Id); else others.Add(x);
+                int fixedCount = Fixer.Repair(others);
+                if (ids.Count > 0) Start(s, ids);
+                else if (fixedCount == 0) Tell(Lang.T("选中的内容里没有 SVG，也没有需要修复的文字。", "The selection contains no SVG and no text that needs repair."));
+            });
+        }
+
+        public void OnAlike(Office.IRibbonControl c)
+        {
+            Guard(delegate
+            {
+                PPT.Selection sel = app.ActiveWindow.Selection;
+                if (sel.Type != PPT.PpSelectionType.ppSelectionShapes && sel.Type != PPT.PpSelectionType.ppSelectionText)
+                { Tell(Lang.T("请先选中一个对象。", "Select an object first.")); return; }
+                if (timer != null) return;
+                slide = CurrentSlide();
+                List<PPT.Shape> from = new List<PPT.Shape>();
+                foreach (PPT.Shape x in sel.ShapeRange) if (x.Type != Office.MsoShapeType.msoGroup) from.Add(x);
+                if (from.Count == 0) { Tell(Lang.T("选中的是组合，请先按 Ctrl+Shift+G 取消组合。", "A group is selected. Press Ctrl+Shift+G to ungroup it first.")); return; }
+                HashSet<int> ids = new HashSet<int>();
+                foreach (PPT.Shape x in slide.Shapes)
+                {
+                    if (x.Type == Office.MsoShapeType.msoGroup || Fixer.IsSvg(x)) continue;
+                    foreach (PPT.Shape y in from) if (Arrange.Alike(y, x)) { ids.Add(x.Id); break; }
+                }
+                SelectIds(ids);
+                slide = null;
+            });
+        }
+
+        public void OnList(Office.IRibbonControl c)
+        {
+            Guard(delegate { app.CommandBars.ExecuteMso("SelectionPane"); });
+        }
+
+        PPT.Slide CurrentSlide()
+        {
+            return (PPT.Slide)app.ActiveWindow.View.Slide;
+        }
+
+        void Start(PPT.Slide s, List<int> ids)
+        {
+            if (timer != null) return; // 上一次转换还没结束
+            slide = s; queue.Clear(); done.Clear();
+            foreach (int i in ids) queue.Enqueue(i);
+            current = 0; failed = 0;
+            confirm = new Confirm();
+            timer = new Timer(); timer.Interval = 50; timer.Tick += Tick; timer.Start();
+        }
+
+        void Stop()
+        {
+            if (timer != null) { timer.Stop(); timer.Dispose(); timer = null; }
+            if (confirm != null) { confirm.Dispose(); confirm = null; }
+            slide = null; before = null; queue.Clear(); current = 0;
+        }
+
+        // PowerPoint 的转换命令是异步的，还会弹出确认框（由 Confirm 代答），所以用定时器等它完成。
+        void Tick(object sender, EventArgs e)
+        {
+            try
+            {
+                confirm.Poll();
+                if (!IsWindowEnabled(new IntPtr(app.HWND))) { idle = 0; return; } // 确认框还开着
+                if (current == 0)
+                {
+                    if (queue.Count == 0)
+                    {
+                        int bad = failed; Stop();
+                        if (bad > 0) Tell(Lang.T("有图片没有转换成功，原图没有改动。请确认右键菜单里有“转换为形状”，这需要 PowerPoint 2019 或更新的版本。未转换的数量：", "Some pictures were not converted and were left as they were. Check that Convert to Shape is in the right-click menu; it needs PowerPoint 2019 or later. Not converted: ") + bad);
+                        return;
+                    }
+                    PPT.Shape g = Find(queue.Dequeue());
+                    if (g == null) return;
+                    fl = g.Left; ft = g.Top; fw = g.Width; fh = g.Height;
+                    // PowerPoint 转换时忽略画布原点，viewBox 不从 0,0 开始的图（例如 Origin 导出的）会整体偏移
+                    dx = dy = 0;
+                    if (Math.Abs(g.Rotation) < 0.01f)
+                    {
+                        float[] v = Package.ViewBox(slide, g.Id);
+                        if (v != null) { dx = v[0] * fw / v[2]; dy = v[1] * fh / v[3]; }
+                    }
+                    before = Ids(); current = g.Id; idle = 0;
+                    FocusSlide();
+                    g.Select(Office.MsoTriState.msoTrue);
+                    app.CommandBars.ExecuteMso("ObjectsUngroup");
+                    return;
+                }
+                PPT.Shape still = Find(current);
+                if (still != null && Fixer.IsSvg(still))
+                {
+                    if (++idle > 100) { current = 0; failed++; } // 没有转换成功
+                    return;
+                }
+                List<PPT.Shape> made = new List<PPT.Shape>();
+                foreach (PPT.Shape x in slide.Shapes) if (x.Id == current || !before.Contains(x.Id)) made.Add(x);
+                if (made.Count == 0) { if (++idle > 100) { current = 0; failed++; } return; }
+                current = 0;
+                if (dx != 0 || dy != 0) foreach (PPT.Shape x in made) { x.Left -= dx; x.Top -= dy; }
+                made = Arrange.Flatten(made);
+                Fixer.CropToCanvas(made, fl, ft, fw, fh);
+                Fixer.FixConverted(made);
+                made = Arrange.MergeText(made);
+                Arrange.TrimPictures(made);
+                Arrange.LowerPictures(slide, made);
+                Arrange.Name(made);
+                foreach (PPT.Shape x in made) done.Add(x.Id);
+                if (queue.Count == 0) SelectIds(done); // 全部选中，直接看到有哪些可编辑的对象
+            }
+            catch (COMException ex)
+            {
+                if (++idle > 200) { Stop(); Tell(Lang.T("转换没有完成：", "The conversion did not finish: ") + ex.Message); } // PowerPoint 正忙时会短暂报错，稍后重试
+            }
+            catch (Exception ex) { Stop(); Tell(Lang.T("转换没有完成：", "The conversion did not finish: ") + ex.Message); }
+        }
+
+        // 焦点在缩略图或备注栏时无法选中图形，先切回编辑区。
+        void FocusSlide()
+        {
+            PPT.DocumentWindow w = app.ActiveWindow;
+            if (w.ViewType == PPT.PpViewType.ppViewNormal) w.Panes[2].Activate();
+            w.View.GotoSlide(slide.SlideIndex);
+        }
+
+        void SelectIds(HashSet<int> ids)
+        {
+            List<int> index = new List<int>();
+            for (int i = 1; i <= slide.Shapes.Count; i++) if (ids.Contains(slide.Shapes[i].Id)) index.Add(i);
+            if (index.Count == 0) return;
+            FocusSlide();
+            slide.Shapes.Range(index.ToArray()).Select(Office.MsoTriState.msoTrue);
+        }
+
+        PPT.Shape Find(int id)
+        {
+            foreach (PPT.Shape x in slide.Shapes) if (x.Id == id) return x;
+            return null;
+        }
+
+        HashSet<int> Ids()
+        {
+            HashSet<int> r = new HashSet<int>();
+            foreach (PPT.Shape x in slide.Shapes) r.Add(x.Id);
+            return r;
+        }
+
+        void Guard(MethodInvoker f)
+        {
+            try { f(); } catch (Exception ex) { Tell(Lang.T("操作失败：", "Something went wrong: ") + ex.Message); }
+        }
+
+        static void Tell(string m) { MessageBox.Show(m, Lang.Title, MessageBoxButtons.OK, MessageBoxIcon.Information); }
+    }
+}

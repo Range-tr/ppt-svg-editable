@@ -1,0 +1,17 @@
+# Office files and locks
+*.pptx
+~$*
+
+# Python
+__pycache__/
+
+# Local files
+*.log
+*.tmp
+Thumbs.db
+
+# Test output
+tests/report*.txt
+
+# Cloud test output
+ci-out/

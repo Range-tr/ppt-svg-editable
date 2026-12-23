@@ -1,0 +1,41 @@
+# Installs a chosen Office build on a temporary Windows machine and runs the self-test.
+# 在临时的云端 Windows 上安装指定版本的 Office，并运行自测。
+name: Office test
+on:
+  workflow_dispatch:
+    inputs:
+      bits: { description: Office bits, type: choice, options: ['32', '64'], default: '32' }
+      language: { description: Office language, default: en-us }
+  push:
+    paths: ['.github/workflows/office-test.yml', 'tests/**']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      BITS: ${{ inputs.bits || '32' }}
+      OFFICE_LANG: ${{ inputs.language || 'en-us' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Office from Microsoft
+        shell: powershell
+        timeout-minutes: 25
+        run: .\tests\ci.ps1 -Step install
+      - name: Install the add-in
+        shell: powershell
+        run: .\install.ps1
+      - name: Look at PowerPoint
+        shell: powershell
+        timeout-minutes: 4
+        run: .\tests\ci.ps1 -Step look
+      - name: Self-test
+        shell: powershell
+        timeout-minutes: 8
+        run: .\tests\ci.ps1 -Step test
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: office-${{ env.BITS }}-${{ env.OFFICE_LANG }}
+          path: ci-out

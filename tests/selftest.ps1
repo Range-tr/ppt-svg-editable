@@ -1,0 +1,47 @@
+﻿# Converts every example in the PowerPoint installed here and writes tests\report.txt.
+# 用这台电脑上的 PowerPoint 转换全部示例图，结果写入 tests\report.txt。
+# Install the add-in first, close PowerPoint, then run this file. The report contains no names or file paths.
+# 请先安装插件并关闭 PowerPoint，再运行。报告不含用户名和文件路径。
+param($App)  # optional: a PowerPoint that is already running / 可选：已经打开的 PowerPoint
+$ErrorActionPreference='Stop'
+if(-not $App -and (Get-Process POWERPNT -ErrorAction SilentlyContinue | Where-Object { -not $_.HasExited })){ Write-Host 'Close PowerPoint first. / 请先关闭 PowerPoint。' -ForegroundColor Yellow; exit 1 }
+Add-Type -AssemblyName System.Drawing
+$cs='using System;using System.Drawing;using System.Drawing.Imaging;using System.Runtime.InteropServices;public static class Compare{static byte[] Read(string f,out int n){using(var b=new Bitmap(f)){var d=b.LockBits(new Rectangle(0,0,b.Width,b.Height),ImageLockMode.ReadOnly,PixelFormat.Format24bppRgb);var a=new byte[d.Stride*b.Height];Marshal.Copy(d.Scan0,a,0,a.Length);b.UnlockBits(d);n=a.Length;return a;}}public static double Diff(string p,string q){int n,m;var a=Read(p,out n);var b=Read(q,out m);if(n!=m)return 999;double s=0;for(int i=0;i<n;i++)s+=Math.Abs(a[i]-b[i]);return s/n;}}'
+Add-Type -TypeDefinition $cs -ReferencedAssemblies System.Drawing
+# file, objects expected in Microsoft 365, largest accepted mean pixel difference (0-255)
+function Tool($name,$kind='GetProperty'){ [System.__ComObject].InvokeMember($name,$kind,$null,$tool,$null) } # late binding: the add-in has no type library
+$cases=@(@('origin-iv-curve',34),@('coffee-cup',17),@('coffee-shop',72),@('animal-cell',427),@('biology-figure',284),@('flowchart',128))
+$limit=9
+$tmp=Join-Path ([IO.Path]::GetTempPath()) ('pse-'+[Guid]::NewGuid().ToString('N')); [void](New-Item -ItemType Directory $tmp)
+$out=New-Object Collections.ArrayList; function Say($x){ [void]$out.Add($x); Write-Host $x }
+$fail=0; if(-not $App){ $App=New-Object -ComObject PowerPoint.Application }
+try{
+  $App.Visible=-1
+  $add=$app.COMAddIns | Where-Object { $_.ProgId -eq 'PptSvgEditable.Connect' }
+  if(-not $add){ throw 'The add-in is not installed. / 没有安装插件。' }
+  if(-not $add.Connect){ throw 'PowerPoint did not load the add-in. / PowerPoint 没有加载插件。' }
+  $tool=$add.Object
+  Say "PowerPoint $($app.Version).$($app.Build), $(Tool Bits)-bit, interface language $($app.LanguageSettings.LanguageID(2)), Windows $([Environment]::OSVersion.Version)"
+  $pres=$app.Presentations.Add(-1); $i=0
+  foreach($c in $cases){ $i++
+    try{
+      $s=$pres.Slides.Add($i,12); $g=$s.Shapes.AddPicture("$PSScriptRoot\..\examples\$($c[0]).svg",0,-1,0,0)
+      $g.LockAspectRatio=-1; $k=[Math]::Min($pres.PageSetup.SlideWidth/$g.Width,$pres.PageSetup.SlideHeight/$g.Height)*.96; $g.Width=$g.Width*$k
+      $g.Left=($pres.PageSetup.SlideWidth-$g.Width)/2; $g.Top=($pres.PageSetup.SlideHeight-$g.Height)/2
+      $s.Export("$tmp\a$i.png",'PNG',1280,720)
+      $app.ActiveWindow.View.GotoSlide($i); $app.ActiveWindow.Panes(2).Activate(); $g.Select()
+      $w=[Diagnostics.Stopwatch]::StartNew(); [void](Tool ConvertSelection InvokeMethod); $busy=$true
+      while($busy -and $w.Elapsed.TotalSeconds -lt 60){ Start-Sleep -m 200; try{ $busy=Tool Busy }catch{} }
+      $n=$s.Shapes.Count; $s.Export("$tmp\b$i.png",'PNG',1280,720); $d=[Compare]::Diff("$tmp\a$i.png","$tmp\b$i.png")
+      $ok=(-not $busy) -and $n -gt 1 -and $d -le $limit; if(-not $ok){$fail++}
+      Say ("{0}  {1,-16} objects {2,3} (reference {3,3})  difference {4:0.00}  {5:0.0} s" -f $(if($ok){'PASS'}else{'FAIL'}),$c[0],$n,$c[1],$d,$w.Elapsed.TotalSeconds)
+    }catch{ $fail++; Say "FAIL  $($c[0])  $($_.Exception.GetType().Name) 0x$('{0:X8}' -f $_.Exception.HResult)" }
+  }
+  $pres.Saved=-1; $pres.Close()
+  Say $(if($fail){"$fail of $($cases.Count) failed"}else{"All $($cases.Count) passed"})
+}finally{
+  if($app.Presentations.Count -eq 0){ $app.Quit() }
+  Remove-Item $tmp -Recurse -Force
+  [IO.File]::WriteAllLines("$PSScriptRoot\report.txt",[string[]]$out)
+}
+exit $fail

@@ -1,0 +1,26 @@
+name: Conversion problem / 转换问题
+description: A figure does not look right or cannot be edited / 图转换后不对，或无法编辑
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please remove unpublished or private data first. / 提交前请去掉未发表或私密的数据。
+  - type: textarea
+    id: what
+    attributes:
+      label: What went wrong? / 出了什么问题？
+      description: Add a screenshot, and attach the SVG as a .zip file. / 请附截图，并把 SVG 压缩成 .zip 上传。
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Program that made the SVG / 导出 SVG 的软件
+      placeholder: Origin 2024, Matplotlib 3.9, Illustrator 2025
+  - type: input
+    id: version
+    attributes:
+      label: PowerPoint version / PowerPoint 版本
+      description: File → Account → About PowerPoint / 文件 → 帐户 → 关于 PowerPoint
+    validations:
+      required: true
