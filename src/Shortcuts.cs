@@ -2,6 +2,7 @@
 using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows.Forms;
 using Microsoft.Win32;
 using PPT = Microsoft.Office.Interop.PowerPoint;
@@ -10,7 +11,7 @@ namespace PptSvgEditable
 {
     sealed class Shortcuts : IDisposable
     {
-        public const int MakeEditable = 0, CombineToSvg = 1, Count = 2;
+        public const int MakeEditable = 0, CombineToSvg = 1, Count = 2, Paste = 2; // Paste：剪贴板里是 SVG 时的 Ctrl+V，不能修改
         const string Store = @"Software\PptSvgEditable";
         static readonly string[] Names = { "MakeEditable", "CombineToSvg" };
         static readonly Keys[] Defaults = { Keys.Control | Keys.Alt | Keys.U, Keys.Control | Keys.Alt | Keys.G };
@@ -21,6 +22,8 @@ namespace PptSvgEditable
         [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr w, IntPtr l);
         [DllImport("user32.dll")] static extern short GetKeyState(int key);
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern IntPtr GetFocus();
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
         [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
 
         readonly PPT.Application app;
@@ -48,12 +51,17 @@ namespace PptSvgEditable
             try
             {
                 long info = l.ToInt64();
+                Keys k = (Keys)(w.ToInt32() & 0xFFFF);
+                if (Down(Keys.ControlKey)) k |= Keys.Control;
+                if (Down(Keys.ShiftKey)) k |= Keys.Shift;
+                if (Down(Keys.Menu)) k |= Keys.Alt;
+                if (code == 0 && (info & 0x80000000L) == 0 && (k == (Keys.Control | Keys.V) || k == (Keys.Shift | Keys.Insert)) && Incoming.Waiting() && OnSlide())
+                {
+                    if ((info & 0x40000000L) == 0 && pending < 0) { pending = Paste; later.Start(); }
+                    return new IntPtr(1);
+                }
                 if (code == 0 && (info & 0xC0000000L) == 0 && pending < 0) // 刚按下，不是抬起，也不是按住不放
                 {
-                    Keys k = (Keys)(w.ToInt32() & 0xFFFF);
-                    if (Down(Keys.ControlKey)) k |= Keys.Control;
-                    if (Down(Keys.ShiftKey)) k |= Keys.Shift;
-                    if (Down(Keys.Menu)) k |= Keys.Alt;
                     // 有些键盘用右 Alt 输入特殊字符，系统会报告成 Ctrl+Alt，不能拦截
                     if ((k & Keys.Modifiers) != 0 && !Down(Keys.RMenu))
                         for (int i = 0; i < Count; i++)
@@ -63,6 +71,17 @@ namespace PptSvgEditable
             }
             catch (COMException) { }
             return CallNextHookEx(hook, code, w, l);
+        }
+
+        // 正在编辑幻灯片，而不是在备注、搜索框或者对话框里
+        bool OnSlide()
+        {
+            if (GetForegroundWindow() != new IntPtr(app.HWND)) return false;
+            StringBuilder name = new StringBuilder(64);
+            GetClassName(GetFocus(), name, 64);
+            if (!Incoming.Pane(name.ToString())) return false;
+            PPT.DocumentWindow v = app.ActiveWindow;
+            return v.View.Slide is PPT.Slide && v.ActivePane.ViewType != PPT.PpViewType.ppViewNotesPage;
         }
 
         static bool Down(Keys k) { return GetKeyState((int)k) < 0; }

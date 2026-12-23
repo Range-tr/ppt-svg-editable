@@ -198,7 +198,10 @@ namespace PptSvgEditable
             foreach (XmlElement e in all) if (e.NamespaceURI == Svg && e.ParentNode != null) Values(e);
             foreach (XmlElement e in all)
                 if (e.NamespaceURI == Svg && e != doc.DocumentElement && e.ParentNode != null && Share(e) && !Unitless(e) && !Later(e)) { double[] port = Port(e); Percents(e, port[0], port[1]); }
+            Shadows();
             Invisible();
+            foreach (XmlElement e in all) if ((e.LocalName == "text" || e.LocalName == "tspan") && e.NamespaceURI == Svg && e.ParentNode != null) Outlined(e);
+            foreach (XmlElement e in all) if (e.LocalName == "text" && e.NamespaceURI == Svg && e.ParentNode != null) Spaces(e);
             foreach (XmlElement e in all) if (e.LocalName == "text" && e.NamespaceURI == Svg && e.ParentNode != null) Level(e);
             foreach (XmlElement e in all) if (e.HasAttribute("textLength") && e.NamespaceURI == Svg && e.ParentNode != null) Fitted(e);
             foreach (XmlElement e in all) if (e.LocalName == "image" && e.NamespaceURI == Svg && e.ParentNode != null) Sharp(e);
@@ -220,6 +223,46 @@ namespace PptSvgEditable
             if (first != null) { first.SetAttribute("visibility", "visible"); changed = true; }
         }
 
+        // PowerPoint 不认识 feDropShadow 这种阴影，引用的滤镜不存在时也会把整个图形弄丢
+        void Shadows()
+        {
+            foreach (XmlElement e in doc.SelectNodes("//*[local-name()='feDropShadow']"))
+            {
+                XmlElement before = e.PreviousSibling as XmlElement;
+                string from = e.GetAttribute("in"), id = "pse" + next++;
+                if (from == "" && before == null) from = "SourceGraphic";
+                else if (from == "") { from = before.GetAttribute("result"); if (from == "") before.SetAttribute("result", from = id + "a"); }
+                Step(e, "feGaussianBlur", "in", from, "stdDeviation", e.HasAttribute("stdDeviation") ? e.GetAttribute("stdDeviation") : "2");
+                Step(e, "feOffset", "dx", e.HasAttribute("dx") ? e.GetAttribute("dx") : "2", "dy", e.HasAttribute("dy") ? e.GetAttribute("dy") : "2", "result", id + "b");
+                Step(e, "feFlood", "flood-color", Own(e, "flood-color") ?? "black", "flood-opacity", Own(e, "flood-opacity") ?? "1");
+                Step(e, "feComposite", "in2", id + "b", "operator", "in", "result", id + "c");
+                XmlElement merge = Step(e, "feMerge", "result", e.HasAttribute("result") ? e.GetAttribute("result") : id + "d");
+                foreach (string layer in new string[] { id + "c", from }) ((XmlElement)merge.AppendChild(doc.CreateElement("feMergeNode", Svg))).SetAttribute("in", layer);
+                e.ParentNode.RemoveChild(e); changed = true;
+            }
+            foreach (XmlElement e in doc.SelectNodes("//*[@filter or contains(@style,'filter')]"))
+            {
+                Match m = Regex.Match(Own(e, "filter") ?? "", "^url\\(\\s*[\"']?#([^\"')]+)");
+                if (m.Success && !ids.ContainsKey(m.Groups[1].Value)) { SetStyle(e, "filter", "none"); changed = true; }
+            }
+        }
+
+        XmlElement Step(XmlElement at, string name, params string[] set)
+        {
+            XmlElement e = doc.CreateElement(name, Svg);
+            for (int i = 0; i < set.Length; i += 2) e.SetAttribute(set[i], set[i + 1]);
+            at.ParentNode.InsertBefore(e, at);
+            return e;
+        }
+
+        // 先画描边、再画文字的写法（给文字加一圈白边，ECharts 常用）。PowerPoint 总是后画描边，会把字盖住，只好去掉这圈边
+        void Outlined(XmlElement e)
+        {
+            string edge = Style(e, "stroke");
+            if (edge == null || edge == "none" || !(Style(e, "paint-order") ?? "").Trim().StartsWith("stroke")) return;
+            SetStyle(e, "stroke", "none"); changed = true;
+        }
+
         // 文字里看不见的零宽字符会让 PowerPoint 算错字号
         void Invisible()
         {
@@ -233,6 +276,47 @@ namespace PptSvgEditable
                 if (e.HasAttribute("dy") && !e.HasAttribute("y")) Pass(e, Lift(e)); // 上下标后面常用它回到原来的高度
                 e.ParentNode.RemoveChild(e);
             }
+        }
+
+        // PowerPoint 只认写在整段文字上的“保留空格”，写在里面的 tspan 上（Origin）或样式里的会被它忽略，“ (V)”前面的空格就没了。
+        // 先去掉本来就不显示的空白，再把标记写到整段文字上
+        void Spaces(XmlElement text)
+        {
+            const string xml = "http://www.w3.org/XML/1998/namespace";
+            bool all = true, any = false;
+            List<XmlNode> runs = new List<XmlNode>();
+            foreach (XmlNode n in text.SelectNodes(".//text()")) { runs.Add(n); if (Kept(n.ParentNode)) any = true; else all = false; }
+            if (!any || all && text.GetAttribute("space", xml) == "preserve") return;
+            XmlNode last = null; // 前一个会合并的空格
+            bool blank = true;
+            foreach (XmlNode n in runs)
+            {
+                bool keep = Kept(n.ParentNode);
+                StringBuilder s = new StringBuilder();
+                foreach (char c in n.Value)
+                {
+                    bool space = c == ' ' || c == '\t' || c == '\r' || c == '\n';
+                    if (!space || keep || !blank) s.Append(space ? ' ' : c);
+                    blank = space && !keep;
+                }
+                n.Value = s.ToString();
+                if (n.Value.Length > 0) last = blank ? n : null;
+            }
+            if (last != null) last.Value = last.Value.Substring(0, last.Value.Length - 1);
+            foreach (XmlElement t in text.SelectNodes(".//*")) t.RemoveAttribute("space", xml);
+            XmlAttribute a = doc.CreateAttribute("xml", "space", xml);
+            a.Value = "preserve"; text.SetAttributeNode(a); changed = true;
+        }
+
+        bool Kept(XmlNode at)
+        {
+            for (XmlElement e = at as XmlElement; e != null; e = e.ParentNode as XmlElement)
+            {
+                string v = Own(e, "white-space") ?? "", x = e.GetAttribute("space", "http://www.w3.org/XML/1998/namespace");
+                if (v != "" && v != "inherit") return v.StartsWith("pre") && v != "pre-line" || v == "break-spaces";
+                if (x != "") return x == "preserve";
+            }
+            return false;
         }
 
         double Lift(XmlElement e)
@@ -373,6 +457,28 @@ namespace PptSvgEditable
                 if (v == null) e.RemoveAttribute(a.Name); else a.Value = v;
                 changed = true;
             }
+            if (clear) { Faint(e, "fill"); Faint(e, "stroke"); }
+        }
+
+        // rgba 颜色里的透明度，拆分时会被 PowerPoint 丢掉，要写成单独的不透明度。
+        // 不透明度会传给下级，所以下级自己有颜色或不透明度的，也要一并写明
+        bool clear; // 图里有 rgba 颜色
+        readonly Dictionary<string, Dictionary<XmlElement, double[]>> faint = new Dictionary<string, Dictionary<XmlElement, double[]>> { { "fill", new Dictionary<XmlElement, double[]>() }, { "stroke", new Dictionary<XmlElement, double[]>() } }; // 原来的不透明度，以及颜色本身的
+
+        void Faint(XmlElement e, string name)
+        {
+            string color = Own(e, name), opacity = Own(e, name + "-opacity");
+            if (color == "inherit") color = null;
+            if (opacity == "inherit") opacity = null;
+            if (color == null && opacity == null) return;
+            double[] up = null;
+            for (XmlElement x = e.ParentNode as XmlElement; x != null && up == null; x = x.ParentNode as XmlElement) faint[name].TryGetValue(x, out up);
+            double old = opacity != null ? Number(opacity, 1) : up != null ? up[0] : Number(Style(e, name + "-opacity"), 1), alpha = color == null && up != null ? up[1] : 1;
+            if (color != null && color.StartsWith("rgba")) { Color c = Parse(color, e, ref alpha); color = Write(c, 1); } else color = null;
+            if (up == null && color == null) return;
+            faint[name][e] = new double[] { old, alpha };
+            if (color != null) SetStyle(e, name, color);
+            SetStyle(e, name + "-opacity", Text(old * alpha)); changed = true;
         }
 
         static bool Child(XmlElement e) { return e.HasChildNodes; } // 下级可能还要用到变量
@@ -384,7 +490,11 @@ namespace PptSvgEditable
             if (v.IndexOf("var(") >= 0) { v = Resolve(v, e); if (v == null) return null; }
             switch (name)
             {
-                case "fill": case "stroke": case "stop-color": case "color":
+                case "fill": case "stroke":
+                    v = Paints(v, e);
+                    if (v.StartsWith("rgba")) clear = true;
+                    return v == "transparent" || Regex.IsMatch(v, @"^rgba?\(.*[,/]\s*0*\.?0+%?\s*\)$") && v.Split(',', '/').Length != 3 ? "none" : v; // 完全透明的颜色，拆分时 PowerPoint 会画成实色
+                case "stop-color": case "color":
                     return Paints(v, e);
                 case "font-size":
                     if (Regex.IsMatch(v, @"(?:em|rem|ex|ch|%)\s*$|^[a-z]", RegexOptions.IgnoreCase)) return Text(Size(e)) + "px";
@@ -446,6 +556,14 @@ namespace PptSvgEditable
                 string c = Style(e, "color");
                 if (c != null && c.IndexOf("var(") >= 0) c = Resolve(c, e);
                 return c == null || c.Equals("currentColor", StringComparison.OrdinalIgnoreCase) ? "#000000" : Paints(c, e);
+            }
+            Match hex = Regex.Match(v, "^#([0-9a-fA-F]{4}|[0-9a-fA-F]{8})$"); // 最后一位或两位是不透明度，PowerPoint 不认识
+            if (hex.Success)
+            {
+                string h = hex.Groups[1].Value;
+                if (h.Length == 4) h = string.Concat(h[0], h[0], h[1], h[1]) + string.Concat(h[2], h[2], h[3], h[3]);
+                uint n = Convert.ToUInt32(h, 16);
+                return Write(Color.FromArgb((int)(n >> 24), (int)(n >> 16 & 255), (int)(n >> 8 & 255)), (n & 255) / 255.0);
             }
             int open = v.IndexOf('(');
             if (open <= 0 || v.StartsWith("url")) return v == "rebeccapurple" ? "#663399" : v;

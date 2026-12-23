@@ -37,12 +37,12 @@ namespace PptSvgEditable
         readonly HashSet<int> done = new HashSet<int>();
         int current, source, idle, failed; // source：用改写过的副本转换时，原图的编号
         Paint paint;
-        readonly Dictionary<int, byte[]> files = new Dictionary<int, byte[]>(); // 用本插件导入的图，保留原文件内容；PowerPoint 存入时会丢掉一部分
         Pose pose;           // 图片旋转、翻转或裁剪过时，先按没有变动的样子转换，再变回去
         string copied; // 副本的名称，撤销时靠它认出中间步骤
         float fl, ft, fw, fh, dx, dy;
         OneUndo undo;
         Shortcuts shortcuts;
+        Incoming incoming;
         Office.IRibbonUI ribbon;
         string widths; // 由插件组合成的 SVG 里用到的线宽
         string dots; // 由插件组合成的 SVG 里，哪些形状是合并过的点
@@ -58,7 +58,8 @@ namespace PptSvgEditable
             Office.COMAddIn self = addIn as Office.COMAddIn;
             if (self != null) self.Object = this;
             undo = new OneUndo(app, delegate { return timer != null; });
-            shortcuts = new Shortcuts(app, delegate(int i) { if (i == Shortcuts.CombineToSvg) OnCombine(null); else OnConvert(null); });
+            shortcuts = new Shortcuts(app, delegate(int i) { if (i == Shortcuts.Paste) Paste(); else if (i == Shortcuts.CombineToSvg) OnCombine(null); else OnConvert(null); });
+            incoming = new Incoming(app, delegate { if (grey && !Incoming.Waiting()) Refresh(); });
             if (ribbon != null) ribbon.Invalidate();
             Package.Tidy();
         }
@@ -74,6 +75,7 @@ namespace PptSvgEditable
             Stop();
             if (undo != null) { undo.Dispose(); undo = null; }
             if (shortcuts != null) { shortcuts.Dispose(); shortcuts = null; }
+            if (incoming != null) { incoming.Dispose(); incoming = null; }
             app = null;
         }
         public void OnAddInsUpdate(ref Array custom) { }
@@ -82,10 +84,10 @@ namespace PptSvgEditable
 
         public string GetCustomUI(string id)
         {
-            return "<customUI xmlns='http://schemas.microsoft.com/office/2009/07/customui' onLoad='OnRibbon'><ribbon><tabs>"
+            return "<customUI xmlns='http://schemas.microsoft.com/office/2009/07/customui' onLoad='OnRibbon'><commands><command idMso='Paste' onAction='OnPaste'/><command idMso='PasteGalleryMini' getEnabled='OnOthers'/></commands><ribbon><tabs>"
                 + "<tab id='pseTab' label='" + Lang.Title + "'><group id='pseConvert' label='" + Lang.T("转换", "Convert") + "'>"
                 + Button("pseImport", "import", "OnImport", Lang.T("导入 SVG", "Import SVG"),
-                    Lang.T("选择 SVG 文件，插入本页并转为可编辑对象。", "Pick SVG files, insert them on this slide and make them editable."))
+                    Lang.T("选择 SVG 文件，作为一张完整的图片插入本页。直接粘贴或拖入 SVG 文件，效果相同。要修改时，选中图片再点“转为可编辑”。", "Pick SVG files and insert each as one picture. Pasting SVG files or dragging them in does the same. To change a picture, select it and choose Make Editable."))
                 + Button("pseMake", "make", "OnConvert", Lang.T("转为可编辑", "Make Editable"),
                     Lang.T("转换选中的 SVG。如果已经用 PPT 自带的“转换为形状”转换过、文字变得很大，选中它再点击也可以修复。",
                            "Convert the selected SVG. Also repairs text that became far too large after PowerPoint's own Convert to Shape."))
@@ -101,7 +103,67 @@ namespace PptSvgEditable
                 + "</group><group id='pseSettings' label='" + Lang.T("设置", "Settings") + "'>"
                 + Button("pseKeys", "keys", "OnKeys", Lang.T("快捷键", "Shortcuts"),
                     Lang.T("查看和修改“转为可编辑”和“组合为 SVG”的快捷键。", "See and change the shortcuts for Make Editable and Combine to SVG."))
-                + "</group></tab></tabs></ribbon></customUI>";
+                + "</group></tab></tabs></ribbon>" + Menus() + "</customUI>";
+        }
+
+        // 右键菜单：剪贴板里是 SVG 时，多一项“粘贴 SVG”，原来的粘贴选项变灰。
+        // 原来的选项不能放进自定义的菜单里改，否则里面的各项会一直消失
+        string Menus()
+        {
+            if (app == null) return "";
+            string s = "";
+            foreach (string id in new string[] { "Frame", "Shape", "ShapeFreeform", "ShapeConnector", "Picture", "Graphic", "ObjectsGroup", "TextEdit", "Spell", "Table", "TableWhole", "3DModel" })
+            {
+                try { app.CommandBars.GetVisibleMso("ContextMenu" + id); } catch (Exception) { continue; } // 这个版本的 PowerPoint 没有这种菜单。写进去会让整个选项卡加载失败
+                s += "<contextMenu idMso='ContextMenu" + id + "'><button id='psePaste" + id + "' insertBeforeMso='PasteGalleryMini' label='" + Lang.T("粘贴 SVG", "Paste SVG") + "' imageMso='Paste' getVisible='OnFiles' onAction='OnPasteHere'/></contextMenu>";
+            }
+            return s == "" ? s : "<contextMenus>" + s + "</contextMenus>";
+        }
+        public bool OnFiles(Office.IRibbonControl c) { Refresh(); return Incoming.Waiting(); } // 每次打开菜单都会问一遍
+        void Refresh() { if (ribbon != null) ribbon.InvalidateControlMso("PasteGalleryMini"); }
+        public bool OnOthers(Office.IRibbonControl c) { grey = Incoming.Waiting(); return !grey; }
+        bool grey; // 原来的粘贴选项现在是灰的
+        public void OnPasteHere(Office.IRibbonControl c) { Paste(); }
+        public void OnPaste(Office.IRibbonControl c, ref bool cancel)
+        {
+            // 功能区的“粘贴”拦不住：PowerPoint 先粘贴，再通知插件。是 SVG 就撤掉刚粘贴的这份，换成由插件导入
+            cancel = false;
+            if (!Incoming.Waiting()) return;
+            Guard(delegate
+            {
+                PPT.Slide s = app.ActiveWindow.View.Slide as PPT.Slide;
+                PPT.Selection sel = app.ActiveWindow.Selection;
+                if (s == null || timer != null || sel.Type != PPT.PpSelectionType.ppSelectionShapes) return;
+                foreach (PPT.Shape x in sel.ShapeRange) if (!Fixer.IsSvg(x)) return;
+                int n = s.Shapes.Count - sel.ShapeRange.Count, wait = 0;
+                Timer t = new Timer();
+                t.Interval = 30;
+                t.Tick += delegate
+                {
+                    if (wait == 0) app.CommandBars.ExecuteMso("Undo");
+                    if (s.Shapes.Count > n && ++wait < 50) return;
+                    t.Dispose();
+                    if (s.Shapes.Count <= n) Paste();
+                };
+                t.Start();
+            });
+        }
+
+        // 剪贴板里是 SVG 时，由插件导入，不经过 PowerPoint 自己的粘贴。返回 false 时照常粘贴
+        bool Paste()
+        {
+            bool did = false;
+            Guard(delegate
+            {
+                PPT.Slide s = app.ActiveWindow.View.Slide as PPT.Slide;
+                if (s == null || timer != null) return;
+                string own = null;
+                string[] paths = Incoming.Files(ref own);
+                if (paths == null) return;
+                try { Import(s, paths); did = true; }
+                finally { if (own != null) Package.TryDelete(own); }
+            });
+            return did;
         }
 
         // 提示里写上当前的快捷键
@@ -136,7 +198,7 @@ namespace PptSvgEditable
             });
         }
 
-        /// <summary>供脚本和宏调用：把一个 SVG 文件导入当前页并转为可编辑。</summary>
+        /// <summary>供脚本和宏调用：把一个 SVG 文件作为图片导入当前页，并选中它。</summary>
         public void ImportFile(string path) { Guard(delegate { Import(CurrentSlide(), new string[] { path }); }); }
 
         void Import(PPT.Slide s, string[] paths)
@@ -144,22 +206,23 @@ namespace PptSvgEditable
             if (timer != null) return;
             app.StartNewUndoEntry();
             PPT.PageSetup ps = ((PPT.Presentation)s.Parent).PageSetup;
-            List<int> ids = new List<int>();
+            List<int> at = new List<int>();
             foreach (string f in paths)
             {
                 PPT.Shape g;
-                string slim = Lost.Slim(f);
-                try { g = s.Shapes.AddPicture(slim ?? f, Office.MsoTriState.msoFalse, Office.MsoTriState.msoTrue, 0, 0, -1, -1); }
+                string plain = Paint.Plain(f);
+                try { g = s.Shapes.AddPicture(plain ?? f, Office.MsoTriState.msoFalse, Office.MsoTriState.msoTrue, 0, 0, -1, -1); }
                 catch (Exception) { Tell(Lang.T("PowerPoint 无法打开这个文件。需要 PowerPoint 2019 或更新的版本，文件也要是有效的 SVG：", "PowerPoint could not open this file. It must be a valid SVG, and PowerPoint 2019 or later is needed: ") + System.IO.Path.GetFileName(f)); continue; }
-                finally { if (slim != null) Package.TryDelete(slim); }
+                finally { if (plain != null) Package.TryDelete(plain); }
                 g.LockAspectRatio = Office.MsoTriState.msoTrue;
                 float k = Math.Min(ps.SlideWidth / g.Width, ps.SlideHeight / g.Height);
                 if (k < 1) g.Width = g.Width * k;
-                g.Left = (ps.SlideWidth - g.Width) / 2; g.Top = (ps.SlideHeight - g.Height) / 2;
-                ids.Add(g.Id);
-                try { files[g.Id] = System.IO.File.ReadAllBytes(f); } catch (System.IO.IOException) { }
+                g.Left = (ps.SlideWidth - g.Width) / 2 + 12 * at.Count; g.Top = (ps.SlideHeight - g.Height) / 2 + 12 * at.Count; // 几张图错开一点，不会完全盖住
+                at.Add(g.ZOrderPosition);
             }
-            Start(s, ids);
+            if (at.Count == 0) return;
+            FocusSlide(s);
+            s.Shapes.Range(at.ToArray()).Select(Office.MsoTriState.msoTrue);
         }
 
         public void OnConvert(Office.IRibbonControl c)
@@ -262,7 +325,7 @@ namespace PptSvgEditable
         {
             if (timer != null) { timer.Stop(); timer.Dispose(); timer = null; }
             if (confirm != null) { confirm.Dispose(); confirm = null; }
-            slide = null; before = null; look = null; paint = null; source = 0; files.Clear(); queue.Clear(); current = 0;
+            slide = null; before = null; look = null; paint = null; source = 0; queue.Clear(); current = 0;
         }
 
         // PowerPoint 的转换命令是异步的，还会弹出确认框（由 Confirm 代答），所以用定时器等它完成。
@@ -286,11 +349,7 @@ namespace PptSvgEditable
                     // 有些版本的 PowerPoint 转换时忽略画布原点，viewBox 不从 0,0 开始的图（例如 Origin 导出的）会整体偏移。
                     // 这里只算出可能的偏移量，转换后和原图对比，确实偏了才修正。
                     dx = dy = 0; look = null;
-                    byte[] file;
-                    if (!files.TryGetValue(g.Id, out file))
-                    {
-                        file = Package.Svg(slide, g.Id);
-                    }
+                    byte[] file = Package.Svg(slide, g.Id);
                     float[] size = Lost.Size(file, fw, fh);
                     if (size != null) // 原图只是一个小方块：以它为中心放大到应有的大小，但不超出幻灯片
                     {
@@ -313,7 +372,7 @@ namespace PptSvgEditable
                     before = Ids(); // 在放上副本之前记，失败时才知道哪些该拿掉
                     g = Swap(g);
                     current = g.Id; idle = 0;
-                    FocusSlide();
+                    FocusSlide(slide);
                     g.Select(Office.MsoTriState.msoTrue);
                     app.CommandBars.ExecuteMso("ObjectsUngroup");
                     return;
@@ -355,7 +414,11 @@ namespace PptSvgEditable
                 made = Points.Group(slide, made);
                 if (source != 0) { PPT.Shape old = Find(source); if (old != null) old.Delete(); source = 0; }
                 paint = null;
-                undo.Add(slide.SlideID, svg, copied, raw, name, files.ContainsKey(svg) ? made : null);
+                HashSet<int> own = new HashSet<int>();
+                foreach (PPT.Shape x in made) own.Add(x.Id);
+                int first = 0;
+                foreach (PPT.Shape x in slide.Shapes) if (own.Contains(x.Id)) { first = x.Id; break; }
+                undo.Add(slide.SlideID, svg, copied, raw, name, first);
                 copied = null;
                 foreach (PPT.Shape x in made) done.Add(x.Id);
                 if (queue.Count == 0 && done.Count <= 3000) SelectIds(done); // 全部选中，直接看到有哪些可编辑的对象。几千个一起选中时 PowerPoint 会停住半分钟
@@ -433,11 +496,11 @@ namespace PptSvgEditable
         }
 
         // 焦点在缩略图或备注栏时无法选中图形，先切回编辑区。
-        void FocusSlide()
+        void FocusSlide(PPT.Slide s)
         {
             PPT.DocumentWindow w = app.ActiveWindow;
             if (w.ViewType == PPT.PpViewType.ppViewNormal) w.Panes[2].Activate();
-            w.View.GotoSlide(slide.SlideIndex);
+            w.View.GotoSlide(s.SlideIndex);
         }
 
         void SelectIds(HashSet<int> ids)
@@ -445,7 +508,7 @@ namespace PptSvgEditable
             List<int> index = new List<int>();
             for (int i = 1; i <= slide.Shapes.Count; i++) if (ids.Contains(slide.Shapes[i].Id)) index.Add(i);
             if (index.Count == 0) return;
-            FocusSlide();
+            FocusSlide(slide);
             slide.Shapes.Range(index.ToArray()).Select(Office.MsoTriState.msoTrue);
         }
 

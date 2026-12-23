@@ -60,12 +60,31 @@ namespace PptSvgEditable
                 p.Loosen();
                 p.Bake();
                 if (!p.changed && !always) return null;
-                p.File = Path.Combine(Path.GetTempPath(), "PptSvgEditable-" + Guid.NewGuid().ToString("N") + ".svg");
-                using (XmlTextWriter w = new XmlTextWriter(p.File, new UTF8Encoding(false))) p.doc.Save(w);
+                p.File = p.Save();
                 return p;
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception) { return null; } // SVG 的写法五花八门，读不懂就按原来的方式转换
+        }
+
+        /// <summary>导入时用：把网页文字、样式表等 PowerPoint 读不懂的写法换成普通写法，图的样子和结构不变。返回新文件；不需要改写或者读不懂时返回 null。</summary>
+        public static string Plain(string path)
+        {
+            try
+            {
+                if (new FileInfo(path).Length > 20000000) return null;
+                Paint p = new Paint();
+                p.Load(System.IO.File.ReadAllBytes(path));
+                return p.changed ? p.Save() : null;
+            }
+            catch (Exception) { return null; }
+        }
+
+        string Save()
+        {
+            string to = Path.Combine(Path.GetTempPath(), "PptSvgEditable-" + Guid.NewGuid().ToString("N") + ".svg");
+            using (XmlTextWriter w = new XmlTextWriter(to, new UTF8Encoding(false))) doc.Save(w);
+            return to;
         }
 
         /// <summary>改写后的画布比原来的宽、高多少倍。放置副本时要乘上，画面才对得准。</summary>
@@ -110,7 +129,7 @@ namespace PptSvgEditable
             doc.XmlResolver = null; doc.PreserveWhitespace = true;
             using (XmlReader r = XmlReader.Create(new MemoryStream(svg), set)) doc.Load(r);
             if (doc.DocumentType != null) doc.RemoveChild(doc.DocumentType);
-            doc.DocumentElement.RemoveAttribute("content"); // draw.io 的源文件，见 Lost.Slim
+            if (doc.DocumentElement.HasAttribute("content")) { doc.DocumentElement.RemoveAttribute("content"); changed = true; } // draw.io 的源文件，太长时 PowerPoint 打不开
             foreach (XmlElement e in doc.SelectNodes("//*[local-name()='text'][starts-with(.,'Text is not SVG') or starts-with(.,'Viewer does not support full SVG')]")) { e.ParentNode.RemoveChild(e); changed = true; } // draw.io 的提示语，浏览器里看不到
             foreach (XmlElement e in doc.SelectNodes("//*[local-name()='svg' or local-name()='g' or local-name()='defs']")) Without(e, null);
             foreach (XmlElement e in doc.SelectNodes("//*[@id]")) if (!ids.ContainsKey(e.GetAttribute("id"))) ids.Add(e.GetAttribute("id"), e);

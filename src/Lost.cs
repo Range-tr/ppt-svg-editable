@@ -22,18 +22,5 @@ namespace PptSvgEditable
             if (Math.Abs(width - 75) > 1 && Math.Abs(v[2] / v[3] - 1) < 0.02) return null; // 图本来就是方的，而且不是那个大小
             return new float[] { v[2] * 0.75f, v[3] * 0.75f };
         }
-
-        /// <summary>draw.io 把整份源文件放在开头的 content 属性里，太长时 PowerPoint 打不开。返回去掉它的副本，不需要时返回 null。</summary>
-        public static string Slim(string path)
-        {
-            byte[] all;
-            try { if (new FileInfo(path).Length < 100000) return null; all = File.ReadAllBytes(path); } catch (IOException) { return null; }
-            string text = Encoding.UTF8.GetString(all);
-            Match m = Source.Match(text);
-            if (!m.Success || m.Groups[1].Length < Long) return null;
-            string to = Path.Combine(Path.GetTempPath(), "PptSvgEditable-" + Guid.NewGuid().ToString("N") + ".svg");
-            File.WriteAllText(to, text.Remove(m.Groups[1].Index, m.Groups[1].Length), new UTF8Encoding(false));
-            return to;
-        }
     }
 }

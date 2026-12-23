@@ -40,7 +40,7 @@ PowerPoint can already convert an SVG with *Convert to Shape*, but the result of
 | The figure shifts when the canvas does not start at 0,0, is slightly enlarged when its size is not a whole number, and lines drift by up to about 0.5 pt | Everything stays in place, also when the picture is rotated or flipped |
 | `±`, `°`, `×` and similar characters may switch to another font | They keep the font of the surrounding text |
 | One label may be split into several boxes | Adjoining pieces become one text box |
-| Text in draw.io and Mermaid figures turns into bitmaps or black boxes, or disappears | Open the file with Import SVG and all of the text is there, ready to edit |
+| Text in draw.io and Mermaid figures turns into bitmaps or black boxes, or disappears | All of the text is there, ready to edit |
 | Clipped content shows again, such as curves outside the axes or a photo outside its round window | It stays clipped as in the original |
 | Everything sits inside nested groups | Every object is separate, named and selected |
 | A confirmation box appears each time, and a second one for complex figures | They are answered for you (you are still asked above 6,000 shapes) |
@@ -68,22 +68,24 @@ If every program on your computer runs as administrator (UAC is off, or you use 
 
 ## Use
 
+1. **Put the SVG on a slide.** Copy the SVG file in its folder and press `Ctrl+V` on the slide. You can also drag it in, or pick it with **Import SVG**. It arrives as one complete picture that you can move and resize.
+2. **When you want to edit it**, select the picture and choose **Make Editable**. Click an empty area, then click the object you want to change.
+3. **To turn it back into one picture**, click any object in the figure and choose **Combine to SVG**.
+
 | Button | What it does |
 |---|---|
-| **Import SVG** | Picks SVG files, places them on the slide and converts them. Use this button for figures from draw.io and Mermaid |
+| **Import SVG** | Picks one or more SVG files and places them on the slide as complete pictures |
 | **Make Editable** | Converts the selected SVG. It can also fix oversized text in a figure you converted earlier with *Convert to Shape* |
 | **Combine to SVG** | Turns the pieces back into one SVG picture. Select any one object of the figure, or several objects to combine only those |
 | **Select Similar** | Selects everything on the slide that matches the selected object: text by size and color, lines and shapes by color and weight |
 | **Object List** | Opens PowerPoint's selection pane, where each object is listed by name |
 | **Shortcuts** | Shows and changes the shortcut keys |
 
-After converting, click an empty area and then click the object you want to edit.
-
 **Figures with many data points**, such as a scatter plot with thousands of dots: when a figure would become more than 1,000 objects, you are asked first. You can merge matching points into one object, which keeps PowerPoint responsive, leaves the look unchanged and lets you recolor a whole series at once. Or you can still split every point.
 
-**Figures from draw.io and Mermaid**: open them with **Import SVG** and the text can be edited. Both programs store text as web page content, which PowerPoint cannot read and drops when the file is dragged onto a slide: draw.io labels are left as small bitmaps, and Mermaid figures may lose text or turn black. **Make Editable** still splits such a picture, but it cannot bring the lost text back.
+**Pasting and dragging go through the add-in too.** SVG files from draw.io, Mermaid and other programs contain things PowerPoint cannot read, so inserting them directly may lose text or shapes or turn parts black. With the add-in installed, `Ctrl+V`, the Paste button, **Paste SVG** in the right-click menu and dragging a file in all rewrite those parts first, with the same result as **Import SVG**.
 
-To keep draw.io labels editable even when the file is dragged in, select all shapes in draw.io, check **Convert labels to SVG** in the Text tab of the format panel, and export again.
+PowerPoint's own *Insert → Pictures* does not go through the add-in; use **Import SVG** instead. If a picture placed before you installed the add-in has already lost text, put the original file on the slide again.
 
 **To move or resize the whole figure**, click any object in it and choose **Combine to SVG**. Text and line widths then scale with the figure, which a `Ctrl+G` group does not do. Choose **Make Editable** to split it again at the new size.
 
@@ -92,7 +94,7 @@ To keep draw.io labels editable even when the file is dragged in, select all sha
 | `Ctrl+Alt+U` | Make Editable |
 | `Ctrl+Alt+G` | Combine to SVG |
 
-Pressing `Ctrl+Z` once after converting brings back the original SVG.
+Pressing `Ctrl+Z` once after converting brings back the original SVG picture.
 
 The buttons are in Chinese when Office is in Chinese, and in English otherwise.
 
@@ -105,6 +107,7 @@ Try it with the files in [`examples`](examples). They include a figure exported 
 | File | Role |
 |---|---|
 | `src/Connect.cs` | Ribbon buttons and the conversion sequence |
+| `src/Incoming.cs` | Takes over pasting and dragging in SVG files |
 | `src/Paint.cs` | Gradients, patterns, arrowheads, transparency and canvas size |
 | `src/Stroke.cs` | Outlines of lines whose width is not even |
 | `src/Outline.cs` | Reads SVG paths and transforms |

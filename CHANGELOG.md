@@ -4,7 +4,12 @@
 
 - Figures that would become more than 1,000 objects: choose to merge matching data points into one object each, or split them all / 拆开后超过 1000 个对象的图：可以选择把同一种数据点合并成一个对象，也可以逐个拆分
 - Works with files from many more programs, checked with figures from draw.io, Mermaid, PlantUML, Graphviz, Matplotlib, Plotly, ECharts, Vega, ggplot2, gnuplot, LibreOffice, Tableau, QGIS, ChemDraw, TikZ, Excalidraw and others / 支持更多软件导出的文件，用 draw.io、Mermaid、PlantUML、Graphviz、Matplotlib、Plotly、ECharts、Vega、ggplot2、gnuplot、LibreOffice、Tableau、QGIS、ChemDraw、TikZ、Excalidraw 等软件的图检查过
-- Text in draw.io and Mermaid figures stays text when the file is opened with Import SVG / 用“导入 SVG”打开 draw.io、Mermaid 的图，文字仍是文字
+- SVG files that are pasted or dragged in go through the add-in, with the same result as Import SVG / 粘贴和拖入的 SVG 文件也会经过插件，效果和“导入 SVG”一样
+- Import SVG places one complete picture; choose Make Editable when you want to split it / “导入 SVG”放入的是一张完整的图片，需要时再点“转为可编辑”
+- Text in draw.io and Mermaid figures stays text / draw.io、Mermaid 图里的文字仍是文字
+- Spaces at the start of a piece of text are kept, for example before the unit in an Origin axis title / 保留一段文字开头的空格，例如 Origin 坐标轴标题里单位前面的空格
+- See-through colors and shadows written in newer ways are shown correctly / 用较新写法表示的半透明颜色和阴影能正确显示
+- One Undo always goes back to the picture; it could stop halfway in small figures / 撤销一次总能回到原图，以前遇到对象很少的图可能停在半途
 - The "Text is not SVG" notice in draw.io files is removed / 去掉 draw.io 文件里 “Text is not SVG” 的提示语
 - draw.io files too large for PowerPoint to open can be converted / PowerPoint 打不开的大型 draw.io 文件也能转换
 - Splitting a combined figure again keeps labels in one piece, and lines, pictures and arrows in the right place and width / 组合后再次拆分，标签不会散开，线条、图片和箭头的位置和粗细保持准确
@@ -13,7 +18,6 @@
 - Labels centered on a line, common in ECharts and D3 charts, keep their height / ECharts、D3 图表里常见的垂直居中文字，高度和原图一致
 - Gradients stay when a shape is reused several times in one figure / 一个图形在图里重复使用多次时，渐变不再丢失
 - Figures with many nested groups or thousands of objects convert much faster / 嵌套组很多或有几千个对象的图，转换快得多
-- Redo works after an import is undone / 撤销导入后可以重做
 - Smaller download: the video now plays on a web page / 下载包更小：视频改为在网页上播放
 
 ## 1.0.0
