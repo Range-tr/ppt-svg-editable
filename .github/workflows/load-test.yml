@@ -44,4 +44,4 @@ jobs:
           .\install-user.ps1
           .\tests\loadtest.ps1
           .\uninstall.ps1
-          if(Get-ChildItem $env:LOCALAPPDATA){ throw 'left behind' }
+          if(Test-Path "$env:LOCALAPPDATA\PptSvgEditable"){ throw 'left behind' }

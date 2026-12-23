@@ -52,6 +52,8 @@ You need Windows and desktop PowerPoint 2019 or later, 64-bit or 32-bit. Adminis
 
 The script copies one DLL to `%LOCALAPPDATA%\PptSvgEditable` and registers it for your Windows account only. To remove it, close PowerPoint and run `uninstall.ps1` the same way.
 
+If every program on your computer runs as administrator (UAC is off, or you use the built-in Administrator account), Windows ignores add-ins installed for one user. The script notices this and installs for all users in `Program Files` instead. To choose that yourself, add `-AllUsers` and run it as administrator.
+
 ## Use
 
 | Button | What it does |
@@ -73,7 +75,7 @@ Try it with the files in [`examples`](examples). They include a figure exported 
 |---|---|
 | Microsoft 365, 64-bit, Chinese interface | Tested with every example |
 | Microsoft 365, 64-bit, English buttons | Tested, but not with an English copy of Office |
-| 32-bit | Installer support added. The add-in converted every example correctly in a 32-bit process, but has not run inside a real 32-bit PowerPoint |
+| 32-bit | Installer support added. The add-in converted every example correctly in a 32-bit process, but has not run inside a real 32-bit PowerPoint. Installing and loading, 64-bit and 32-bit, are also checked on a clean English Windows Server 2025 by the [load test](.github/workflows/load-test.yml), which does not use Office |
 | 2019, 2021, 2024 for Windows | Should work, because they include *Convert to Shape*. Not tested yet |
 | 2016 and earlier | Not supported: no *Convert to Shape* for SVG |
 | Mac, web, WPS | Not supported: this type of add-in does not run on Mac or the web, and WPS has not been tested |
