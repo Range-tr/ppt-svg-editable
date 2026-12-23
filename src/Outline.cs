@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace PptSvgEditable
@@ -74,6 +75,16 @@ namespace PptSvgEditable
         public readonly List<Vertex> Vertices = new List<Vertex>();
         double x0 = double.MaxValue, y0 = double.MaxValue, x1 = double.MinValue, y1 = double.MinValue;
         double x, y, sx, sy; // 当前点和子路径的起点
+        readonly StringBuilder data = new StringBuilder();
+
+        /// <summary>整理过的路径，只含 M、L、C、Z 和绝对坐标。</summary>
+        public string Data { get { return data.ToString(); } }
+
+        void Write(char c, params double[] v)
+        {
+            data.Append(c);
+            foreach (double n in v) data.Append(n.ToString("0.########", CultureInfo.InvariantCulture)).Append(' ');
+        }
 
         public bool Empty { get { return x1 < x0; } }
         public double Left { get { return x0; } }
@@ -98,6 +109,7 @@ namespace PptSvgEditable
         {
             Vertices.Add(new Vertex { X = px, Y = py });
             Grow(px, py); x = sx = px; y = sy = py;
+            Write('M', px, py);
         }
 
         void Line(double px, double py) { Curve(x, y, px, py, px, py); }
@@ -106,6 +118,7 @@ namespace PptSvgEditable
         void Curve(double ax, double ay, double bx, double by, double px, double py)
         {
             if (Vertices.Count == 0) Start(x, y);
+            if (ax == x && ay == y && bx == px && by == py) Write('L', px, py); else Write('C', ax, ay, bx, by, px, py);
             double[] cx = { x, ax, bx, px }, cy = { y, ay, by, py };
             for (int i = 1; i <= 16; i++) // 只求范围，取样足够
             {
@@ -157,6 +170,7 @@ namespace PptSvgEditable
             if (Vertices.Count == 0) return;
             if (Math.Abs(x - sx) > 1e-9 || Math.Abs(y - sy) > 1e-9) Line(sx, sy);
             x = sx; y = sy;
+            data.Append('Z');
         }
 
         public static Outline Path(string d)

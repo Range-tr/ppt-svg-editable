@@ -10,7 +10,7 @@ $cs='using System;using System.Drawing;using System.Drawing.Imaging;using System
 Add-Type -TypeDefinition $cs -ReferencedAssemblies System.Drawing
 # file, objects expected in Microsoft 365, largest accepted mean pixel difference (0-255)
 function Tool($name,$kind='GetProperty'){ [System.__ComObject].InvokeMember($name,$kind,$null,$tool,$null) } # late binding: the add-in has no type library
-$cases=@(@('origin-iv-curve',34),@('coffee-cup',17),@('coffee-shop',72),@('animal-cell',430),@('biology-figure',284),@('flowchart',128),@('..\tests\fills',30)) # fills: gradients, patterns, arrows, opacity / 渐变、图案、箭头、透明度
+$cases=@(@('origin-iv-curve',34),@('coffee-cup',17),@('coffee-shop',72),@('animal-cell',430),@('biology-figure',284),@('flowchart',128),@('..\tests\fills',39)) # fills: gradients, patterns, arrows, opacity, uneven strokes / 渐变、图案、箭头、透明度、粗细不匀的线条
 $limit=9
 $tmp=Join-Path ([IO.Path]::GetTempPath()) ('pse-'+[Guid]::NewGuid().ToString('N')); [void](New-Item -ItemType Directory $tmp)
 $out=New-Object Collections.ArrayList; function Say($x){ [void]$out.Add($x); Write-Host $x }

@@ -278,6 +278,7 @@ namespace PptSvgEditable
                     Code(e, "fill", shape, space);
                     Code(e, "stroke", shape, space);
                     Markers(e, shape);
+                    Uneven(e, space);
                     return;
                 default:
                     if (fade < 1) SetStyle(e, "opacity", Text(fade * own));
@@ -357,6 +358,45 @@ namespace PptSvgEditable
                 case "ellipse": w = 2 * Get(e, "rx", 0); h = 2 * Get(e, "ry", 0); x = cx - w / 2; y = cy - h / 2; break;
             }
             return w > 0 && h > 0 ? Outline.Box(x, y, w, h) : new Outline();
+        }
+
+        readonly Stroke outliner = new Stroke();
+
+        // 横竖缩放不同的线条，笔画会有粗有细，而 PowerPoint 的线条只能一样粗。这时把笔画的轮廓算出来，当作填充的形状。
+        void Uneven(XmlElement e, Affine space)
+        {
+            string stroke = Style(e, "stroke");
+            double weight = Number(Style(e, "stroke-width"), 1);
+            if (stroke == null || stroke == "none" || weight <= 0 || Style(e, "vector-effect") == "non-scaling-stroke") return;
+            double p = (space.A + space.D) / 2, q = (space.B - space.C) / 2, r = (space.A - space.D) / 2, s = (space.B + space.C) / 2;
+            double sum = Math.Sqrt(p * p + q * q), gap = Math.Sqrt(r * r + s * s);
+            if (Math.Abs(sum - gap) < 1e-9 || sum + gap < 1.05 * Math.Abs(sum - gap)) return; // 最大和最小的放大倍数差不多
+            string line = outliner.Try(Shape(e).Vertices.Count, Edge(e), weight, Style(e, "stroke-linecap"), Style(e, "stroke-linejoin"), Number(Style(e, "stroke-miterlimit"), 4),
+                Outline.Numbers(Style(e, "stroke-dasharray")), Number(Style(e, "stroke-dashoffset"), 0), 0.02 / (sum + gap));
+            if (line == null) return;
+            XmlElement x = doc.CreateElement("path", Svg);
+            x.SetAttribute("d", line);
+            if (e.HasAttribute("transform")) x.SetAttribute("transform", e.GetAttribute("transform"));
+            x.SetAttribute("style", "fill:" + stroke + ";fill-rule:nonzero;fill-opacity:" + (Style(e, "stroke-opacity") ?? "1") + ";stroke:none;opacity:" + (Own(e, "opacity") ?? "1"));
+            e.ParentNode.InsertAfter(x, e);
+            if (Style(e, "fill") == "none") e.ParentNode.RemoveChild(e); else SetStyle(e, "stroke", "none");
+            changed = true;
+        }
+
+        // 图形的边线，写成路径
+        static string Edge(XmlElement e)
+        {
+            if (e.LocalName != "rect" && e.LocalName != "circle" && e.LocalName != "ellipse") return Shape(e).Data;
+            Outline b = Shape(e);
+            double w = b.Width, h = b.Height, rx = Get(e, "rx", -1), ry = Get(e, "ry", -1);
+            if (e.LocalName != "rect") { rx = w / 2; ry = h / 2; }
+            if (rx < 0) rx = Math.Max(0, ry);
+            if (ry < 0) ry = rx;
+            rx = Math.Min(rx, w / 2); ry = Math.Min(ry, h / 2);
+            if (rx <= 0 || ry <= 0) return Outline.Path("M" + Text(b.Left) + " " + Text(b.Top) + "h" + Text(w) + "v" + Text(h) + "h" + Text(-w) + "z").Data;
+            string arc = "a" + Text(rx) + " " + Text(ry) + " 0 0 1 ";
+            return Outline.Path("M" + Text(b.Left + rx) + " " + Text(b.Top) + "h" + Text(w - 2 * rx) + arc + Text(rx) + " " + Text(ry) + "v" + Text(h - 2 * ry) + arc + Text(-rx) + " " + Text(ry)
+                + "h" + Text(2 * rx - w) + arc + Text(-rx) + " " + Text(-ry) + "v" + Text(2 * ry - h) + arc + Text(rx) + " " + Text(-ry) + "z").Data;
         }
 
         // 颜色里自带的透明度（rgba、#rrggbbaa）会被忽略，拆成颜色和透明度两项

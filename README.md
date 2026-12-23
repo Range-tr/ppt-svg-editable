@@ -12,7 +12,7 @@ PPT SVG Editable is a PowerPoint add-in for people who draw figures in Origin, M
 
 [![Demo: five figures being converted and edited, and one combined, scaled and split again](docs/demo.webp)](docs/demo.mp4)
 
-<p align="center"><a href="docs/demo.mp4"><b>Watch with sound (68 s, 1080p)</b></a></p>
+<p align="center"><a href="docs/demo.mp4"><b>Watch with sound (69 s, 1440p)</b></a></p>
 
 ## How it works
 
@@ -32,6 +32,7 @@ PowerPoint can already convert an SVG with *Convert to Shape*, but the result of
 | Some superscripts and subscripts are swapped | They point the right way |
 | Round gradients turn into one flat color, and other gradients are stretched to the wrong place | Colors, direction and position match, and they stay editable PowerPoint gradients |
 | Pattern fills and arrowheads disappear, and the transparency of a group is lost | They are kept |
+| A line that is thick in one direction and thin in the other becomes the same width everywhere | It keeps its shape |
 | The figure shifts when the canvas does not start at 0,0, is slightly enlarged when its size is not a whole number, and lines drift by up to about 0.5 pt | Everything stays in place, also when the picture is rotated or flipped |
 | `±`, `°`, `×` and similar characters may switch to another font | They keep the font of the surrounding text |
 | One label may be split into several boxes | Adjoining pieces become one text box |
@@ -106,6 +107,7 @@ You can help fill this table: install the add-in, close PowerPoint, run `powersh
 - Text that was converted to outlines before export stays a shape.
 - Filters (such as blur and shadow), masks and complex clipping depend on PowerPoint's own converter and may look different.
 - Gradients become PowerPoint gradients with up to 10 colors, so very complex ones are simplified. An oval gradient is drawn as a round one. A pattern becomes a picture fill, and a gradient on text becomes PowerPoint's own version of it.
+- PowerPoint lines have one width. A line stretched more in one direction than the other, such as the swirl in `coffee-cup.svg`, therefore becomes a filled shape: change its color with Shape Fill, not Shape Outline.
 - If the picture was cropped, the hidden parts appear again after converting. If it was mirrored, the text stays readable instead of mirrored. If it was stretched in one direction, rotated shapes inside it may look different.
 - Lines can look slightly thicker or thinner on screen after converting. PowerPoint rounds the width of a line to whole screen pixels when it draws shapes, but not when it draws an SVG picture. The stored width is the same, and the difference shrinks as you zoom in or export at a higher resolution.
 - Combining redraws the figure through PowerPoint's own SVG export. In the example figures, positions stay within about 0.2 pt of the original. Arrowheads on thin lines may come out slightly smaller. Charts, tables, placeholders and media cannot be combined. If a figure has been copied on the same slide, drag around the copy you want to combine.
@@ -120,6 +122,7 @@ You can help fill this table: install the add-in, close PowerPoint, run `powersh
 |---|---|
 | `src/Connect.cs` | Ribbon buttons and the conversion sequence |
 | `src/Paint.cs` | Gradients, patterns, arrowheads, transparency and canvas size |
+| `src/Stroke.cs` | Outlines of lines whose width is not even |
 | `src/Outline.cs` | Reads SVG paths and transforms |
 | `src/Pose.cs` | Rotated, flipped and cropped pictures |
 | `src/Fixer.cs` | Font size, baseline, scripts, spacing, symbol fonts, canvas cropping |
