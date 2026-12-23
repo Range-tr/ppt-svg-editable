@@ -18,6 +18,10 @@ PPT SVG Editable is a PowerPoint add-in for people who draw figures in OriginLab
 
 ![1. Make Editable. 2. Select Similar. 3. Edit as usual. 4. Combine to SVG.](docs/images/workflow-en.png)
 
+One picture becomes many separate parts. This cell turns into 430 objects, and you can select, move and edit each one on its own. Labels stay text, so you can retype them.
+
+![The same cell before converting, selected as one picture, and after converting, with all 430 objects selected](docs/images/parts-en.png)
+
 Everything happens on your computer. The add-in makes no network connections, and the original SVG file is never changed.
 
 ## Why not the built-in conversion?
