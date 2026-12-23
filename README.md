@@ -30,7 +30,7 @@ PowerPoint can already convert an SVG with *Convert to Shape*, but the result of
 |---|---|
 | Text can be clearly too small, or several times too large | Font sizes match the original |
 | Some superscripts and subscripts are swapped | They point the right way |
-| The figure shifts when the canvas does not start at 0,0 | It stays in place |
+| The figure shifts when the canvas does not start at 0,0, and lines drift by up to about 0.5 pt | Everything stays in place |
 | `±`, `°`, `×` and similar characters may switch to another font | They keep the font of the surrounding text |
 | One label may be split into several boxes | Adjoining pieces become one text box |
 | Everything sits inside nested groups | Every object is separate, named and selected |
@@ -103,7 +103,8 @@ You can help fill this table: install the add-in, close PowerPoint, run `powersh
 - Bitmaps embedded in an SVG stay pictures. You can move and crop them, but not edit what is inside.
 - Text that was converted to outlines before export stays a shape.
 - Filters, masks, complex clipping, line markers and some gradients depend on PowerPoint's own converter and may look slightly different.
-- Combining redraws the figure through PowerPoint's own SVG export, so colors, positions and text may shift very slightly. Charts, tables, placeholders and media cannot be combined. If a figure has been copied on the same slide, drag around the copy you want to combine.
+- Lines can look slightly thicker or thinner on screen after converting. PowerPoint rounds the width of a line to whole screen pixels when it draws shapes, but not when it draws an SVG picture. The stored width is the same, and the difference shrinks as you zoom in or export at a higher resolution.
+- Combining redraws the figure through PowerPoint's own SVG export. In the example figures, positions stay within about 0.2 pt of the original. Arrowheads on thin lines may come out slightly smaller. Charts, tables, placeholders and media cannot be combined. If a figure has been copied on the same slide, drag around the copy you want to combine.
 - After converting, PowerPoint's undo list still shows two steps. The add-in takes the second one for you, so the oversized text may flash by for a moment. This works until the presentation is closed.
 - Text with custom letter spacing, or with visible gaps between its pieces, is not merged.
 

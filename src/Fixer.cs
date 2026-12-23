@@ -34,6 +34,15 @@ namespace PptSvgEditable
             }
             float scale = 0;
             if (ratios.Count > 0) { ratios.Sort(); scale = ratios[ratios.Count / 2]; }
+            // 框越宽量得越准：比例几乎相同的文字统一用最宽的那个，字号才一致
+            float[] best = own.ToArray();
+            for (int i = 0; i < texts.Count; i++)
+            {
+                float w = 0;
+                for (int j = 0; own[i] > 0 && j < texts.Count; j++)
+                    if (own[j] > 0 && Math.Abs(own[j] / own[i] - 1) < 0.01f && boxes[j][2] > w) { w = boxes[j][2]; best[i] = own[j]; }
+            }
+            own = new List<float>(best);
             for (int i = 0; i < texts.Count; i++)
             {
                 float k = own[i] > 0 ? own[i] : scale > 0 ? scale : Ratio(texts[i], boxes[i]);
@@ -259,7 +268,7 @@ namespace PptSvgEditable
                 }
                 Office.Font2 f = all.get_Characters(start[i], len[i]).Font;
                 if (Math.Abs(offset - bl[i]) > 0.0001f) f.BaselineOffset = offset;
-                f.Size = Math.Max(1f, (float)Math.Round(sz * k, 1));
+                f.Size = Math.Max(1f, (float)Math.Round(sz * k, 2));
                 if (Math.Abs(sp[i]) > 0.01f) f.Spacing = sp[i] * k * (fixScripts ? 0.75f : 1); // 转换器把字符间距的 px 直接当成了 pt
             }
             float main = Math.Abs(bl[0]) > 0.0001f ? size[0] / Script : size[0];

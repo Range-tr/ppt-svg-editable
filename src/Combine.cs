@@ -106,8 +106,7 @@ namespace PptSvgEditable
                 l = Math.Min(l, s.Left); t = Math.Min(t, s.Top);
                 r = Math.Max(r, s.Left + s.Width); b = Math.Max(b, s.Top + s.Height);
             }
-            // PowerPoint 导出 SVG 时把字号和坐标取整，先放大再导出，小字才不会变样
-            float k = Math.Max(1, Math.Min(8, 4000 / Math.Max(1, Math.Max(r - l, b - t))));
+            float k = Factor(parts, Math.Max(r - l, b - t));
             foreach (PPT.Shape s in parts) Scale(s, l, t, k);
             PPT.Shape whole = parts.Count == 1 ? parts[0] : Arrange.Range(slide, parts).Group();
             string tmp = Path.Combine(Path.GetTempPath(), "PptSvgEditable-" + Guid.NewGuid().ToString("N") + ".svg");
@@ -135,6 +134,23 @@ namespace PptSvgEditable
                 return svg;
             }
             finally { Package.TryDelete(tmp); }
+        }
+
+        // PowerPoint 导出 SVG 时把字号和位置取整到像素，先放大再导出，误差才小到看不出来。
+        // 字号最大 4000 磅，线宽最大 1584 磅。带阴影、发光等效果的对象会按放大后的大小生成位图，倍数不能太高。
+        static float Factor(List<PPT.Shape> parts, float size)
+        {
+            float font = 1, line = 1, limit = 100000;
+            foreach (PPT.Shape s in parts)
+            {
+                if (s.Line.Visible == Office.MsoTriState.msoTrue) line = Math.Max(line, s.Line.Weight);
+                if (s.HasTextFrame == Office.MsoTriState.msoTrue && s.TextFrame.HasText == Office.MsoTriState.msoTrue)
+                    foreach (Office.TextRange2 r in s.TextFrame2.TextRange.get_Runs(-1, -1)) font = Math.Max(font, r.Font.Size);
+                if (s.Shadow.Visible == Office.MsoTriState.msoTrue || s.Glow.Radius > 0 || s.SoftEdge.Radius > 0
+                    || s.Reflection.Type != Office.MsoReflectionType.msoReflectionTypeNone || s.ThreeD.Visible == Office.MsoTriState.msoTrue) limit = 4000;
+            }
+            float k = Math.Min(Math.Min(4000 / font, 1584 / line), limit / Math.Max(1, size));
+            return Math.Max(1, Math.Min(limit > 4000 ? 32 : 8, k));
         }
 
         // 画布在页面上的位置和大小（磅）。导出的文件以像素为单位，1 像素 = 0.75 磅。

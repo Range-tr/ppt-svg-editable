@@ -292,6 +292,7 @@ namespace PptSvgEditable
                 string name = made[0].Name;
                 current = 0;
                 made = Arrange.Flatten(made);
+                Arrange.Settle(made);
                 Fixer.FixConverted(made); // 先修好文字再比较位置，否则过大的文字会盖住画面
                 if (look != null) { Arrange.UndoOffset(slide, look, made, dx, dy); look = null; }
                 Fixer.CropToCanvas(made, fl, ft, fw, fh);

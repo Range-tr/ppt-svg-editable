@@ -32,6 +32,7 @@ namespace PptSvgEditable
             public double Angle, X, Y, End; // 沿文字方向的起点、基线、终点
             public float Size;              // 主字号
             public bool Plain;              // 只有一种格式、没有字符间距，可以并入前一段
+            public bool Spaced;             // 转换出来就带字符间距，框宽不准，不能合并
             public Origin From;             // 已知原文时，这一段出自哪里
         }
 
@@ -95,13 +96,14 @@ namespace PptSvgEditable
             p.X = cx * c + cy * n - w / 2;
             p.Y = -cx * n + cy * c - h / 2 + Fixer.Baseline(f, t.Text) * p.Size;
             p.End = p.X + w / Fixer.Autofit;
-            p.Plain = t.get_Runs(-1, -1).Count == 1 && !Fixer.HasSpacing(s) && f.Fill.Type == Office.MsoFillType.msoFillSolid;
+            p.Spaced = Fixer.HasSpacing(s);
+            p.Plain = t.get_Runs(-1, -1).Count == 1 && !p.Spaced && f.Fill.Type == Office.MsoFillType.msoFillSolid;
             return p;
         }
 
         static bool Joins(Piece a, Piece b)
         {
-            if (!b.Plain || Fixer.HasSpacing(a.Shape) || Math.Abs(a.Angle - b.Angle) > 0.001) return false;
+            if (!b.Plain || a.Spaced || Math.Abs(a.Angle - b.Angle) > 0.001) return false;
             if (b.Size > a.Size * 1.05f) return false;
             if (a.From != null && b.From != null)
             {
@@ -129,7 +131,16 @@ namespace PptSvgEditable
             n.Name = f.Name; n.Bold = f.Bold; n.Italic = f.Italic; n.UnderlineStyle = f.UnderlineStyle;
             n.Fill.ForeColor.RGB = f.Fill.ForeColor.RGB; n.Fill.Transparency = f.Fill.Transparency;
             n.BaselineOffset = script ? Math.Max(-1f, Math.Min(1f, up)) : 0;
-            n.Size = (float)Math.Round(script ? b.Size * Fixer.Script : b.Size, 1);
+            n.Size = (float)Math.Round(script ? b.Size * Fixer.Script : b.Size, 2);
+            // 原图的字符位置可能是逐个指定的，和正常排版不同（例如两个 1 之间不收紧），差值用字符间距补上
+            float turn = s.Rotation;
+            if (turn != 0) s.Rotation = 0; // 旋转后读到的是整个框的范围
+            all = s.TextFrame2.TextRange;
+            float gap = (float)(b.X - a.X) - (all.get_Characters(at, 1).BoundLeft - all.get_Characters(1, 1).BoundLeft);
+            Office.Font2 last = all.get_Characters(at - 1, 1).Font;
+            if (Math.Abs(gap) > 0.07f && Math.Abs(gap) < 0.5f * a.Size)
+                last.Spacing = Math.Abs(last.BaselineOffset) > 0.0001f ? gap * Fixer.Script : gap; // 上下标的间距也会缩小到 2/3
+            if (turn != 0) s.Rotation = turn;
             Fixer.Place(s, box, 0, 0, 0);
             a.End = b.End;
             b.Shape.Delete();
@@ -203,6 +214,67 @@ namespace PptSvgEditable
                 if (shapes[i].Type != Office.MsoShapeType.msoPicture
                     && r.IntersectsWith(new RectangleF(shapes[i].Left, shapes[i].Top, shapes[i].Width + 0.01f, shapes[i].Height + 0.01f))) return true;
             return false;
+        }
+
+        /// <summary>
+        /// 转换出来的形状，外框位置正确，里面的线条却偏了一点，偏移量随位置线性变化，最多约 0.5 磅。
+        /// 折线的顶点应当紧贴外框，量出两者之差就知道偏了多少；曲线的控制点可能在框外，量不出来，按其他形状推算。
+        /// </summary>
+        public static void Settle(List<PPT.Shape> shapes)
+        {
+            List<PPT.Shape> all = new List<PPT.Shape>();
+            List<float[]> known = new List<float[]>(); // 中心 x、y，偏移 x、y
+            Dictionary<int, float[]> own = new Dictionary<int, float[]>();
+            foreach (PPT.Shape s in shapes)
+            {
+                if (s.Type != Office.MsoShapeType.msoFreeform || Math.Abs(s.Rotation) > 0.01f) continue;
+                all.Add(s);
+                int n = s.Nodes.Count;
+                if (n < 2 || n > 200) continue;
+                float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue;
+                for (int i = 1; i <= n; i++)
+                {
+                    Array p = (Array)s.Nodes[i].Points;
+                    float x = Convert.ToSingle(p.GetValue(1, 1)), y = Convert.ToSingle(p.GetValue(1, 2));
+                    x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); y0 = Math.Min(y0, y); y1 = Math.Max(y1, y);
+                }
+                float dx = Slip(x0, x1, s.Left, s.Width), dy = Slip(y0, y1, s.Top, s.Height);
+                if (float.IsNaN(dx) || float.IsNaN(dy)) continue;
+                float[] d = new float[] { s.Left + s.Width / 2, s.Top + s.Height / 2, dx, dy };
+                own[s.Id] = d; known.Add(d);
+            }
+            if (known.Count == 0) return;
+            float[] fx = Line(known, 0, 2), fy = Line(known, 1, 3);
+            foreach (PPT.Shape s in all)
+            {
+                float[] d;
+                if (!own.TryGetValue(s.Id, out d))
+                {
+                    float cx = s.Left + s.Width / 2, cy = s.Top + s.Height / 2;
+                    d = new float[] { cx, cy, fx[0] + fx[1] * cx, fy[0] + fy[1] * cy };
+                }
+                if (Math.Abs(d[2]) > 2 || Math.Abs(d[3]) > 2) continue; // 不像是转换误差
+                if (Math.Abs(d[2]) > 0.002f) s.Left -= d[2];
+                if (Math.Abs(d[3]) > 0.002f) s.Top -= d[3];
+            }
+        }
+
+        // 顶点范围相对外框的偏移；两边不一致时返回 NaN。水平线和竖直线的外框有 1 像素厚，以左边、上边为准。
+        static float Slip(float lo, float hi, float at, float size)
+        {
+            float a = lo - at, b = hi - (at + size);
+            if (hi - lo < 0.01f) return a;
+            return Math.Abs(a - b) < 0.02f ? (a + b) / 2 : float.NaN;
+        }
+
+        // 最小二乘直线，返回截距和斜率。位置太集中时只取平均值。
+        static float[] Line(List<float[]> p, int x, int y)
+        {
+            double mx = 0, my = 0, xx = 0, xy = 0;
+            foreach (float[] a in p) { mx += a[x] / p.Count; my += a[y] / p.Count; }
+            foreach (float[] a in p) { xx += (a[x] - mx) * (a[x] - mx); xy += (a[x] - mx) * (a[y] - my); }
+            double k = xx / p.Count > 100 ? xy / xx : 0;
+            return new float[] { (float)(my - k * mx), (float)k };
         }
 
         /// <summary>转换结果可能整体偏移了 (dx, dy)。移回去更接近原图才移动；看不出差别时按已知的情况移动。</summary>
