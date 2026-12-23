@@ -10,5 +10,7 @@ First public version. / 首个公开版本。
 - Chinese and English interface / 中英文界面
 - Installer support for 64-bit and 32-bit PowerPoint / 安装脚本支持 64 位和 32 位 PowerPoint
 - Installs correctly when the Windows user name has spaces or Chinese characters, and when UAC is off / Windows 用户名带空格或中文，以及关闭 UAC 时，都能正常安装
+- Install and uninstall by double-clicking / 双击即可安装和卸载
+- The position is compared with the original picture and corrected only when it is really off, so other PowerPoint versions are handled too / 转换后先和原图对比位置，确实偏了才修正，适应不同版本的 PowerPoint
 - Automatic install and load test / 自动安装和加载测试
 - Self-test for checking other PowerPoint versions / 用于检查其他 PowerPoint 版本的自测脚本

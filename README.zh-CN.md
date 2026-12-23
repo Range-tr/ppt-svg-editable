@@ -40,19 +40,23 @@ PowerPoint 自带“转换为形状”，但转换后常常要花很多时间修
 
 需要 Windows 和桌面版 PowerPoint 2019 或更新的版本，64 位、32 位均可，不需要管理员权限。[各版本的测试情况见这里](#版本支持)。
 
-1. 下载本仓库（**Code → Download ZIP**）并解压。
-2. 关闭 PowerPoint。
-3. 在解压后的文件夹里打开 PowerShell，运行：
-
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\install.ps1
-   ```
+1. 下载本仓库（**Code → Download ZIP**），解压整个文件夹。
+2. 保存并关闭 PowerPoint。
+3. 在解压后的文件夹里双击 **`Install.cmd`**。
 
 4. 打开 PowerPoint，功能区会多出“**SVG 可编辑**”选项卡。
 
-安装脚本只会把一个 DLL 复制到 `%LOCALAPPDATA%\PptSvgEditable`，并为当前 Windows 用户注册。要卸载时，关闭 PowerPoint，用同样的方式运行 `uninstall.ps1`。
+安装脚本只会把一个 DLL 复制到 `%LOCALAPPDATA%\PptSvgEditable`，并为当前 Windows 用户注册。要卸载时，关闭 PowerPoint，双击 **`Uninstall.cmd`**。
 
-如果电脑上所有程序都以管理员身份运行（关闭了 UAC，或使用内置的 Administrator 账号），Windows 会忽略只为单个用户安装的插件。脚本会自动识别这种情况，改为安装到 `Program Files`，供所有用户使用。也可以自己加上 `-AllUsers`，并以管理员身份运行。
+因为文件没有数字签名，Windows 可能提示发布者未知。这两个都是很短的文本文件，可以先用记事本打开查看。确认后选“**运行**”，或“**更多信息 → 仍要运行**”。
+
+如果习惯用 PowerShell，或者电脑禁止双击运行，可以在解压后的文件夹里执行：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+如果电脑上所有程序都以管理员身份运行（关闭了 UAC，或使用内置的 Administrator 账号），Windows 会忽略只为单个用户安装的插件。脚本会自动识别这种情况，改为安装到 `Program Files`，供所有用户使用。也可以在上面的命令后加上 `-AllUsers`，并以管理员身份运行。
 
 ## 使用
 

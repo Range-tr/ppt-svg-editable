@@ -1,9 +1,14 @@
 ﻿# Installs the add-in for the current Windows user; no administrator rights needed.
 # With -AllUsers (run as administrator) it is installed for everyone on this computer.
 # 默认只为当前用户安装，不需要管理员权限；加 -AllUsers 并以管理员身份运行，则为这台电脑的所有用户安装。
-param([switch]$AllUsers)
+# -Ask is used by Install.cmd: it waits for PowerPoint to be closed. / Install.cmd 使用 -Ask：等待用户关闭 PowerPoint。
+param([switch]$AllUsers,[switch]$Ask)
 $ErrorActionPreference='Stop'
-if(Get-Process POWERPNT -ErrorAction SilentlyContinue | Where-Object { -not $_.HasExited }){ Write-Host 'Save your work, close PowerPoint, then run this again. / 请先保存并关闭 PowerPoint，再重新运行。' -ForegroundColor Yellow; exit 1 }
+while(Get-Process POWERPNT -ErrorAction SilentlyContinue | Where-Object { -not $_.HasExited }){
+  if(-not $Ask){ Write-Host 'Save your work, close PowerPoint, then run this again. / 请先保存并关闭 PowerPoint，再重新运行。' -ForegroundColor Yellow; exit 1 }
+  Write-Host 'PowerPoint is open. Save your work and close it. / PowerPoint 正在运行，请先保存并关闭。' -ForegroundColor Yellow
+  [void](Read-Host 'Then press Enter / 关闭后按回车继续')
+}
 $me=[Security.Principal.WindowsIdentity]::GetCurrent()
 $admin=(New-Object Security.Principal.WindowsPrincipal $me).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 # 关闭了 UAC，或使用内置 Administrator 账号时，所有程序都以管理员权限运行，.NET 会忽略只为当前用户注册的插件，只能为所有用户安装。
@@ -34,4 +39,4 @@ if($AllUsers){ foreach($v in $views){ $b=[Microsoft.Win32.RegistryKey]::OpenBase
 # 清理旧版本，删不掉的留到下次。只比较文件夹名，因为同一路径可能有长短两种写法。
 Get-ChildItem $root | Where-Object { $_.Name -ne $name -and $_.Name -match '^\d{14}$' } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 $who=$(if($AllUsers){'for all users / 已为所有用户安装'}else{'for you / 已为当前用户安装'})
-Write-Host "Installed $who. Open PowerPoint and look for the `"SVG Editable`" tab. / 打开 PowerPoint 即可看到“SVG 可编辑”选项卡。" -ForegroundColor Green
+Write-Host "Installed $who. Open PowerPoint and look for the `"SVG Editable`" tab. / 打开 PowerPoint 即可看到`“SVG 可编辑`”选项卡。" -ForegroundColor Green

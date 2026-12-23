@@ -37,6 +37,7 @@ namespace PptSvgEditable
         readonly HashSet<int> done = new HashSet<int>();
         int current, idle, failed;
         float fl, ft, fw, fh, dx, dy;
+        byte[] look; // 转换前的画面，用来判断转换后有没有偏移
 
         [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
 
@@ -180,7 +181,7 @@ namespace PptSvgEditable
         {
             if (timer != null) { timer.Stop(); timer.Dispose(); timer = null; }
             if (confirm != null) { confirm.Dispose(); confirm = null; }
-            slide = null; before = null; queue.Clear(); current = 0;
+            slide = null; before = null; look = null; queue.Clear(); current = 0;
         }
 
         // PowerPoint 的转换命令是异步的，还会弹出确认框（由 Confirm 代答），所以用定时器等它完成。
@@ -201,12 +202,14 @@ namespace PptSvgEditable
                     PPT.Shape g = Find(queue.Dequeue());
                     if (g == null) return;
                     fl = g.Left; ft = g.Top; fw = g.Width; fh = g.Height;
-                    // PowerPoint 转换时忽略画布原点，viewBox 不从 0,0 开始的图（例如 Origin 导出的）会整体偏移
-                    dx = dy = 0;
+                    // 有些版本的 PowerPoint 转换时忽略画布原点，viewBox 不从 0,0 开始的图（例如 Origin 导出的）会整体偏移。
+                    // 这里只算出可能的偏移量，转换后和原图对比，确实偏了才修正。
+                    dx = dy = 0; look = null;
                     if (Math.Abs(g.Rotation) < 0.01f)
                     {
                         float[] v = Package.ViewBox(slide, g.Id);
                         if (v != null) { dx = v[0] * fw / v[2]; dy = v[1] * fh / v[3]; }
+                        if (dx != 0 || dy != 0) look = Arrange.Render(slide);
                     }
                     before = Ids(); current = g.Id; idle = 0;
                     FocusSlide();
@@ -224,10 +227,10 @@ namespace PptSvgEditable
                 foreach (PPT.Shape x in slide.Shapes) if (x.Id == current || !before.Contains(x.Id)) made.Add(x);
                 if (made.Count == 0) { if (++idle > 100) { current = 0; failed++; } return; }
                 current = 0;
-                if (dx != 0 || dy != 0) foreach (PPT.Shape x in made) { x.Left -= dx; x.Top -= dy; }
                 made = Arrange.Flatten(made);
+                Fixer.FixConverted(made); // 先修好文字再比较位置，否则过大的文字会盖住画面
+                if (look != null) { Arrange.UndoOffset(slide, look, made, dx, dy); look = null; }
                 Fixer.CropToCanvas(made, fl, ft, fw, fh);
-                Fixer.FixConverted(made);
                 made = Arrange.MergeText(made);
                 Arrange.TrimPictures(made);
                 Arrange.LowerPictures(slide, made);

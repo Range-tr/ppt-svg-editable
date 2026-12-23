@@ -167,7 +167,32 @@ namespace PptSvgEditable
             return false;
         }
 
-        static byte[] Render(PPT.Slide slide)
+        /// <summary>转换结果可能整体偏移了 (dx, dy)。移回去更接近原图才移动；看不出差别时按已知的情况移动。</summary>
+        public static void UndoOffset(PPT.Slide slide, byte[] original, List<PPT.Shape> shapes, float dx, float dy)
+        {
+            long asIs = Difference(original, Render(slide));
+            PPT.ShapeRange all = Range(slide, shapes);
+            all.IncrementLeft(-dx); all.IncrementTop(-dy);
+            if (asIs < Difference(original, Render(slide))) { all.IncrementLeft(dx); all.IncrementTop(dy); }
+        }
+
+        static PPT.ShapeRange Range(PPT.Slide slide, List<PPT.Shape> shapes)
+        {
+            HashSet<int> ids = new HashSet<int>();
+            foreach (PPT.Shape s in shapes) ids.Add(s.Id);
+            List<int> at = new List<int>(); // 不能用 ZOrderPosition：组合里的对象也占位置，和序号对不上
+            for (int i = 1; i <= slide.Shapes.Count; i++) if (ids.Contains(slide.Shapes[i].Id)) at.Add(i);
+            return slide.Shapes.Range(at.ToArray());
+        }
+
+        static long Difference(byte[] a, byte[] b)
+        {
+            long n = 0;
+            for (int i = 0; i < Math.Min(a.Length, b.Length); i++) n += Math.Abs(a[i] - b[i]);
+            return n;
+        }
+
+        public static byte[] Render(PPT.Slide slide)
         {
             string tmp = Path.Combine(Path.GetTempPath(), "PptSvgEditable-" + Guid.NewGuid().ToString("N") + ".png");
             try

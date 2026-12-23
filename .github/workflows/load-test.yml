@@ -4,7 +4,7 @@ name: Load test
 on:
   workflow_dispatch:
   push:
-    paths: ['.github/workflows/load-test.yml', 'tests/loadtest.ps1', 'dist/**', 'install.ps1', 'uninstall.ps1']
+    paths: ['.github/workflows/load-test.yml', 'tests/loadtest.ps1', 'dist/**', '*.cmd', 'install.ps1', 'uninstall.ps1']
 permissions:
   contents: read
 jobs:
@@ -14,16 +14,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # These machines run everything as administrator without UAC, so the installer picks "all users" by itself.
-      - name: Install (automatic choice)
-        shell: powershell
-        run: .\install.ps1
+      - name: Install by opening Install.cmd (automatic choice)
+        shell: cmd
+        run: call .\Install.cmd < nul
       - name: Load
         shell: powershell
         run: .\tests\loadtest.ps1
       - name: Uninstall and check that nothing is left
         shell: powershell
         run: |
-          .\uninstall.ps1
+          cmd /c ".\Uninstall.cmd < nul"; if($LASTEXITCODE){ throw 'uninstall failed' }
           foreach($p in "$env:ProgramFiles\PptSvgEditable","$env:LOCALAPPDATA\PptSvgEditable",'HKLM:\Software\Classes\CLSID\{3F6E2A54-9C1D-4B7E-8A35-D20C7B91E64F}','HKLM:\Software\WOW6432Node\Classes\CLSID\{3F6E2A54-9C1D-4B7E-8A35-D20C7B91E64F}','HKCU:\Software\Classes\PptSvgEditable.Connect'){ if(Test-Path $p){ throw "left behind: $p" } }
       - name: Install for one user (as on a computer with UAC)
         shell: powershell

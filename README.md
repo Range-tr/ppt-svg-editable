@@ -40,19 +40,22 @@ PowerPoint can already convert an SVG with *Convert to Shape*, but the result of
 
 You need Windows and desktop PowerPoint 2019 or later, 64-bit or 32-bit. Administrator rights are not required. See [which versions have been tested](#versions).
 
-1. Download this repository (**Code → Download ZIP**) and unzip it.
-2. Close PowerPoint.
-3. Open PowerShell in the unzipped folder and run:
-
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\install.ps1
-   ```
-
+1. Download this repository (**Code → Download ZIP**) and unzip the whole folder.
+2. Save your work and close PowerPoint.
+3. Double-click **`Install.cmd`** in the unzipped folder.
 4. Open PowerPoint. A new **SVG Editable** tab appears on the ribbon.
 
-The script copies one DLL to `%LOCALAPPDATA%\PptSvgEditable` and registers it for your Windows account only. To remove it, close PowerPoint and run `uninstall.ps1` the same way.
+The script copies one DLL to `%LOCALAPPDATA%\PptSvgEditable` and registers it for your Windows account only. To remove it, close PowerPoint and double-click **`Uninstall.cmd`**.
 
-If every program on your computer runs as administrator (UAC is off, or you use the built-in Administrator account), Windows ignores add-ins installed for one user. The script notices this and installs for all users in `Program Files` instead. To choose that yourself, add `-AllUsers` and run it as administrator.
+Windows may warn that the publisher is unknown, because the files are not signed. Both are short text files that you can open in Notepad to check. To go on, choose **Run**, or **More info → Run anyway**.
+
+If you prefer PowerShell, or double-clicking is blocked on your computer, run this in the unzipped folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+If every program on your computer runs as administrator (UAC is off, or you use the built-in Administrator account), Windows ignores add-ins installed for one user. The script notices this and installs for all users in `Program Files` instead. To choose that yourself, add `-AllUsers` to the command above and run it as administrator.
 
 ## Use
 

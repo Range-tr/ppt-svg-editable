@@ -1,0 +1,16 @@
+@echo off
+title PPT SVG Editable
+if not exist "%~dp0install.ps1" goto unzip
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1" -Ask
+set result=%errorlevel%
+echo.
+pause
+exit /b %result%
+
+:unzip
+chcp 65001 >nul
+echo Unzip the whole folder first, then open Install.cmd in the unzipped folder.
+echo 请先解压整个文件夹，再打开解压后文件夹里的 Install.cmd。
+echo.
+pause
+exit /b 1
