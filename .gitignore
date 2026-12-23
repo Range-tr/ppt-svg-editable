@@ -12,6 +12,3 @@ Thumbs.db
 
 # Test output
 tests/report*.txt
-
-# Cloud test output
-ci-out/
