@@ -16,12 +16,19 @@ namespace PptSvgEditable
         /// <summary>同 Trace。成千上万段互相交叉的线算起来很慢，所以放在单独的线程里，超时就返回 null，不让 PowerPoint 卡住。</summary>
         public string Try(int vertices, string path, double weight, string cap, string join, double miter, double[] dash, double offset, double tolerance)
         {
+            if (vertices > Most) return null;
+            return Run(delegate() { return Trace(path, weight, cap, join, miter, dash, offset, tolerance); });
+        }
+
+        /// <summary>在单独的线程里计算，超时或出错时返回 null。</summary>
+        public string Run(Func<string> work)
+        {
             int left = Budget - (int)used.ElapsedMilliseconds;
-            if (vertices > Most || left <= 0) return null;
+            if (left <= 0) return null;
             string result = null;
             Thread t = new Thread(delegate()
             {
-                try { result = Trace(path, weight, cap, join, miter, dash, offset, tolerance); }
+                try { result = work(); }
                 catch (Exception) { result = null; } // 线程里的异常没有人接，会让 PowerPoint 退出
                 finally { Dispatcher.CurrentDispatcher.InvokeShutdown(); }
             });

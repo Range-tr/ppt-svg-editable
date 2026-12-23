@@ -19,6 +19,20 @@ namespace PptSvgEditable
             return Path.Combine(Path.GetTempPath(), "PptSvgEditable-" + Guid.NewGuid().ToString("N") + ".pptx");
         }
 
+        /// <summary>PowerPoint 意外关闭时会留下临时文件。启动时在后台删掉自己一天以前留下的，不碰别的文件。</summary>
+        public static void Tidy()
+        {
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    foreach (string f in Directory.GetFiles(Path.GetTempPath(), "PptSvgEditable-*.*"))
+                        if (System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(f), @"^PptSvgEditable-[0-9a-f]{32}\.(svg|png|pptx)$") && File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddDays(-1)) TryDelete(f);
+                }
+                catch (IOException) { } catch (UnauthorizedAccessException) { }
+            });
+        }
+
         public static void TryDelete(string path)
         {
             try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }

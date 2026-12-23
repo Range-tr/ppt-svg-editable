@@ -6,13 +6,13 @@
 <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-2B4690?style=flat-square">
 </p>
 
-<p align="center"><a href="README.md">简体中文</a> · <b>English</b><br><br><a href="#install">Install</a> · <a href="#use">Use</a> · <a href="docs/demo.mp4">Watch the video</a> · <a href="#reporting-a-problem">Report a problem</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
+<p align="center"><a href="README.md">简体中文</a> · <b>English</b><br><br><a href="#install">Install</a> · <a href="#use">Use</a> · <a href="https://range-tr.github.io/ppt-svg-editable/?lang=en">Watch the video</a> · <a href="#reporting-a-problem">Report a problem</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
-PPT SVG Editable is a PowerPoint add-in that lets you edit SVG figures right on the slide. It works with figures exported from programs such as OriginLab Origin, Matplotlib, Illustrator and Inkscape, and with SVG files downloaded from the web. It turns an SVG picture into separate text, lines and shapes, and keeps it looking like the original.
+PPT SVG Editable is a PowerPoint add-in that lets you edit SVG figures right on the slide. It works with figures exported from programs such as OriginLab Origin, Matplotlib, Illustrator, Inkscape and draw.io, and with SVG files downloaded from the web. It turns an SVG picture into separate text, lines and shapes, and keeps it looking like the original.
 
-[![Demo: five figures being converted and edited, and one combined, scaled and split again](docs/demo.webp)](docs/demo.mp4)
+[![Demo: five figures being converted and edited, and one combined, scaled and split again](docs/demo.webp)](https://range-tr.github.io/ppt-svg-editable/?lang=en)
 
-<p align="center"><a href="docs/demo.mp4"><b>Watch with sound (69 s, 1440p)</b></a></p>
+<p align="center"><a href="https://range-tr.github.io/ppt-svg-editable/?lang=en"><b>Watch with sound (69 s, plays in your browser)</b></a></p>
 
 ## How it works
 
@@ -40,8 +40,10 @@ PowerPoint can already convert an SVG with *Convert to Shape*, but the result of
 | The figure shifts when the canvas does not start at 0,0, is slightly enlarged when its size is not a whole number, and lines drift by up to about 0.5 pt | Everything stays in place, also when the picture is rotated or flipped |
 | `±`, `°`, `×` and similar characters may switch to another font | They keep the font of the surrounding text |
 | One label may be split into several boxes | Adjoining pieces become one text box |
+| Text in draw.io and Mermaid figures turns into bitmaps or black boxes, or disappears | Open the file with Import SVG and all of the text is there, ready to edit |
+| Clipped content shows again, such as curves outside the axes or a photo outside its round window | It stays clipped as in the original |
 | Everything sits inside nested groups | Every object is separate, named and selected |
-| A confirmation box appears each time, and a second one for complex figures | They are answered for you (you are still asked above 2,000 shapes) |
+| A confirmation box appears each time, and a second one for complex figures | They are answered for you (you are still asked above 6,000 shapes) |
 
 ## Install
 
@@ -68,7 +70,7 @@ If every program on your computer runs as administrator (UAC is off, or you use 
 
 | Button | What it does |
 |---|---|
-| **Import SVG** | Picks SVG files, places them on the slide and converts them |
+| **Import SVG** | Picks SVG files, places them on the slide and converts them. Use this button for figures from draw.io and Mermaid |
 | **Make Editable** | Converts the selected SVG. It can also fix oversized text in a figure you converted earlier with *Convert to Shape* |
 | **Combine to SVG** | Turns the pieces back into one SVG picture. Select any one object of the figure, or several objects to combine only those |
 | **Select Similar** | Selects everything on the slide that matches the selected object: text by size and color, lines and shapes by color and weight |
@@ -76,6 +78,10 @@ If every program on your computer runs as administrator (UAC is off, or you use 
 | **Shortcuts** | Shows and changes the shortcut keys |
 
 After converting, click an empty area and then click the object you want to edit.
+
+**Figures with many data points**, such as a scatter plot with thousands of dots: when a figure would become more than 1,000 objects, you are asked first. You can merge matching points into one object, which keeps PowerPoint responsive, leaves the look unchanged and lets you recolor a whole series at once. Or you can still split every point.
+
+**Figures from draw.io, Mermaid and similar programs** lose some text and colors when they are dragged onto a slide. If you then choose **Make Editable**, the add-in offers to use the original SVG file instead. The figure stays in the same place and at the same size.
 
 **To move or resize the whole figure**, click any object in it and choose **Combine to SVG**. Text and line widths then scale with the figure, which a `Ctrl+G` group does not do. Choose **Make Editable** to split it again at the new size.
 
@@ -100,8 +106,14 @@ Try it with the files in [`examples`](examples). They include a figure exported 
 | `src/Paint.cs` | Gradients, patterns, arrowheads, transparency and canvas size |
 | `src/Stroke.cs` | Outlines of lines whose width is not even |
 | `src/Outline.cs` | Reads SVG paths and transforms |
+| `src/Plain.cs`, `src/Html.cs` | Rewrite style sheets, CSS variables, HTML text and other things only browsers understand |
+| `src/Clip.cs`, `src/Crop.cs` | Clipping regions, and the visible part of images |
+| `src/Loose.cs` | Removes nested groups before converting, which makes it faster |
+| `src/Dots.cs`, `src/Merge.cs` | Merge matching data points |
+| `src/Lost.cs`, `src/Ask.cs` | Notice content lost on insertion, and the question windows |
 | `src/Pose.cs` | Rotated, flipped and cropped pictures |
 | `src/Fixer.cs` | Font size, baseline, scripts, spacing, symbol fonts, canvas cropping |
+| `src/Mixed.cs` | Bold, italic or underlined words inside a line of text |
 | `src/Arrange.cs` | Ungrouping, merging text, trimming pictures, naming, matching |
 | `src/Combine.cs` | Combines the pieces back into one SVG picture |
 | `src/OneUndo.cs` | Makes one Undo go straight back to the original |

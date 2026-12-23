@@ -10,7 +10,9 @@ $cs='using System;using System.Drawing;using System.Drawing.Imaging;using System
 Add-Type -TypeDefinition $cs -ReferencedAssemblies System.Drawing
 # file, objects expected in Microsoft 365, largest accepted mean pixel difference (0-255)
 function Tool($name,$kind='GetProperty'){ [System.__ComObject].InvokeMember($name,$kind,$null,$tool,$null) } # late binding: the add-in has no type library
-$cases=@(@('origin-iv-curve',34),@('coffee-cup',17),@('coffee-shop',72),@('animal-cell',430),@('biology-figure',284),@('flowchart',128),@('..\tests\fills',39)) # fills: gradients, patterns, arrows, opacity, uneven strokes / 渐变、图案、箭头、透明度、粗细不匀的线条
+$cases=@(@('origin-iv-curve',34),@('coffee-cup',17),@('coffee-shop',72),@('animal-cell',430),@('biology-figure',284),@('flowchart',128),@('..\tests\fills',44),@('..\tests\scatter',31),@('..\tests\drawio',24,'import'))
+# fills: gradients, patterns, arrows, opacity, uneven strokes, reused shapes, centered labels; scatter: 1500 points merged by kind; drawio: text written as HTML, read from the file by the Import button
+# fills：渐变、图案、箭头、透明度、粗细不匀的线条、重复引用的图形、垂直居中的文字；scatter：1500 个点按种类合并；drawio：文字是网页内容，用“导入 SVG”从文件读取
 $limit=9
 $tmp=Join-Path ([IO.Path]::GetTempPath()) ('pse-'+[Guid]::NewGuid().ToString('N')); [void](New-Item -ItemType Directory $tmp)
 $out=New-Object Collections.ArrayList; function Say($x){ [void]$out.Add($x); Write-Host $x }
@@ -22,8 +24,9 @@ try{
   if(-not $add.Connect){ throw 'PowerPoint did not load the add-in. / PowerPoint 没有加载插件。' }
   $tool=$add.Object
   Say "PowerPoint $($app.Version).$($app.Build), $(Tool Bits)-bit, interface language $($app.LanguageSettings.LanguageID(2)), Windows $([Environment]::OSVersion.Version)"
-  function Convert-Svg($g){
-    $app.ActiveWindow.Panes(2).Activate(); $g.Select(); $w=[Diagnostics.Stopwatch]::StartNew(); [void](Tool ConvertSelection InvokeMethod); $busy=$true
+  function Convert-Svg($g,$file){
+    $app.ActiveWindow.Panes(2).Activate(); if($g){ $g.Select() }; $w=[Diagnostics.Stopwatch]::StartNew(); $busy=$true
+    if($file){ [void][System.__ComObject].InvokeMember('ImportFile','InvokeMethod',$null,$tool,@($file)) }else{ [void](Tool ConvertSelection InvokeMethod) }
     while($busy -and $w.Elapsed.TotalSeconds -lt 60){ Start-Sleep -m 200; try{ $busy=Tool Busy }catch{} }
     if($busy){ throw 'timeout' }; $w.Elapsed.TotalSeconds
   }
@@ -32,6 +35,7 @@ try{
     $good=0; for($j=0;$j -lt 60 -and $good -lt 3;$j++){ Start-Sleep -m 150; try{ if(-not (Tool Busy) -and (& $test)){ $good++ }else{ $good=0 } }catch{ $good=0 } }
     $good -ge 3
   }
+  [void][System.__ComObject].InvokeMember('ManyObjects','SetProperty',$null,$tool,@(1)) # merge without asking / 直接合并，不询问
   $pres=$app.Presentations.Add(-1); $i=0
   foreach($c in $cases){ $i++
     try{
@@ -39,11 +43,12 @@ try{
       $g.LockAspectRatio=-1; $k=[Math]::Min($pres.PageSetup.SlideWidth/$g.Width,$pres.PageSetup.SlideHeight/$g.Height)*.96; $g.Width=$g.Width*$k
       $g.Left=($pres.PageSetup.SlideWidth-$g.Width)/2; $g.Top=($pres.PageSetup.SlideHeight-$g.Height)/2
       $s.Export("$tmp\a$i.png",'PNG',1280,720)
-      $app.ActiveWindow.View.GotoSlide($i); $app.StartNewUndoEntry(); $sec=Convert-Svg $g
+      $app.ActiveWindow.View.GotoSlide($i); $app.StartNewUndoEntry()
+      if($c[2] -eq 'import'){ $g.Delete(); $sec=Convert-Svg $null "$PSScriptRoot\..\examples\$($c[0]).svg" }else{ $sec=Convert-Svg $g }
       $n=$s.Shapes.Count; $s.Export("$tmp\b$i.png",'PNG',1280,720); $d=[Compare]::Diff("$tmp\a$i.png","$tmp\b$i.png")
       $ok=$n -gt 1 -and $d -le $limit
-      # one Undo must bring back the picture / 撤销一次应当回到原图
-      $app.CommandBars.ExecuteMso('Undo'); $undo=Wait-State { $s.Shapes.Count -eq 1 -and $s.Shapes(1).Type -eq 28 }
+      # one Undo must bring back the picture, or the empty slide after an import / 撤销一次应当回到原图；导入文件时回到空白页
+      $app.CommandBars.ExecuteMso('Undo'); $undo=Wait-State { $(if($c[2]){ $s.Shapes.Count -eq 0 }else{ $s.Shapes.Count -eq 1 -and $s.Shapes(1).Type -eq 28 }) }
       $app.CommandBars.ExecuteMso('RedoOrRepeat'); $undo=(Wait-State { $s.Shapes.Count -eq $n }) -and $undo
       # combine to SVG, then split again / 组合为 SVG，再拆开
       $s.Shapes(1).Select(); [void](Tool CombineSelection InvokeMethod); $svg=$s.Shapes.Count -eq 1 -and $s.Shapes(1).Type -eq 28

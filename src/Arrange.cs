@@ -20,7 +20,13 @@ namespace PptSvgEditable
             {
                 if (s.Type != Office.MsoShapeType.msoGroup) { r.Add(s); continue; }
                 List<PPT.Shape> inner = new List<PPT.Shape>();
-                foreach (PPT.Shape c in s.Ungroup()) inner.Add(c);
+                PPT.Slide slide = s.Parent as PPT.Slide;
+                HashSet<int> old = new HashSet<int>();
+                if (slide != null && s.GroupItems.Count < 2) foreach (PPT.Shape c in slide.Shapes) old.Add(c.Id);
+                int own = s.Id;
+                PPT.ShapeRange parts = s.Ungroup();
+                if (parts != null) foreach (PPT.Shape c in parts) inner.Add(c);
+                else if (slide != null) foreach (PPT.Shape c in slide.Shapes) if (!old.Contains(c.Id) || (c.Id == own && c.Type != Office.MsoShapeType.msoGroup)) inner.Add(c); // 组里只有一个对象时，拆得开但没有返回值
                 r.AddRange(Flatten(inner));
             }
             return r;
@@ -31,8 +37,8 @@ namespace PptSvgEditable
             public PPT.Shape Shape;
             public double Angle, X, Y, End; // 沿文字方向的起点、基线、终点
             public float Size;              // 主字号
-            public bool Plain;              // 只有一种格式、没有字符间距，可以并入前一段
-            public bool Spaced;             // 转换出来就带字符间距，框宽不准，不能合并
+            public bool Plain;              // 只有一种格式，可以并入前一段
+            public bool Spaced;             // 转换出来就带字符间距，框宽不准，不知道原文时不能合并
             public Origin From;             // 已知原文时，这一段出自哪里
         }
 
@@ -94,16 +100,17 @@ namespace PptSvgEditable
             double w = s.Width, h = s.Height, cx = s.Left + w / 2, cy = s.Top + h / 2;
             double c = Math.Cos(p.Angle), n = Math.Sin(p.Angle);
             p.X = cx * c + cy * n - w / 2;
-            p.Y = -cx * n + cy * c - h / 2 + Fixer.Baseline(f, t.Text) * p.Size;
+            p.Y = -cx * n + cy * c - h / 2 + Fixer.Baseline(t) * p.Size;
             p.End = p.X + w / Fixer.Autofit;
             p.Spaced = Fixer.HasSpacing(s);
-            p.Plain = t.get_Runs(-1, -1).Count == 1 && !p.Spaced && f.Fill.Type == Office.MsoFillType.msoFillSolid;
+            p.Plain = t.get_Runs(-1, -1).Count == 1 && f.Fill.Type == Office.MsoFillType.msoFillSolid;
             return p;
         }
 
         static bool Joins(Piece a, Piece b)
         {
-            if (!b.Plain || a.Spaced || Math.Abs(a.Angle - b.Angle) > 0.001) return false;
+            if (!b.Plain || Math.Abs(a.Angle - b.Angle) > 0.001) return false;
+            if ((a.Spaced || b.Spaced) && (a.From == null || b.From == null)) return false;
             if (b.Size > a.Size * 1.05f) return false;
             if (a.From != null && b.From != null)
             {
@@ -116,22 +123,28 @@ namespace PptSvgEditable
             return same ? Math.Abs(up) < 0.03 * a.Size : Math.Abs(up) < 0.7 * a.Size;
         }
 
+        static bool HasHan(string s) { foreach (char x in s) if (x >= 0x2E80) return true; return false; }
+
         static void Append(Piece a, Piece b)
         {
             PPT.Shape s = a.Shape;
             float[] box = Fixer.Box(s);
             Office.TextRange2 all = s.TextFrame2.TextRange, from = b.Shape.TextFrame2.TextRange;
             Office.Font2 f = from.Font;
+            float line = Fixer.Baseline(all);
             if (b.From != null && b.From.Gap.Length > 0) { all.InsertAfter(b.From.Gap); all = s.TextFrame2.TextRange; }
             int at = all.Length + 1, len = from.Length;
             all.InsertAfter(from.Text);
             Office.Font2 n = s.TextFrame2.TextRange.get_Characters(at, len).Font;
             float up = (float)(a.Y - b.Y) / (b.Size * Fixer.Script);
             bool script = Math.Abs(up) > 0.02f;
-            n.Name = f.Name; n.Bold = f.Bold; n.Italic = f.Italic; n.UnderlineStyle = f.UnderlineStyle;
+            string east = f.NameFarEast, own = f.Name; // 改 Name 时会丢掉中文字体
+            n.Name = own; if (HasHan(from.Text)) n.NameFarEast = own.StartsWith("+") || string.IsNullOrEmpty(own) ? east : own;
+            n.Bold = f.Bold; n.Italic = f.Italic; n.UnderlineStyle = f.UnderlineStyle;
             n.Fill.ForeColor.RGB = f.Fill.ForeColor.RGB; n.Fill.Transparency = f.Fill.Transparency;
             n.BaselineOffset = script ? Math.Max(-1f, Math.Min(1f, up)) : 0;
             n.Size = (float)Math.Round(script ? b.Size * Fixer.Script : b.Size, 2);
+            n.Spacing = script ? f.Spacing * Fixer.Script : f.Spacing;
             // 原图的字符位置可能是逐个指定的，和正常排版不同（例如两个 1 之间不收紧），差值用字符间距补上
             float turn = s.Rotation;
             if (turn != 0) s.Rotation = 0; // 旋转后读到的是整个框的范围
@@ -141,9 +154,16 @@ namespace PptSvgEditable
             if (Math.Abs(gap) > 0.07f && Math.Abs(gap) < 0.5f * a.Size)
                 last.Spacing = Math.Abs(last.BaselineOffset) > 0.0001f ? gap * Fixer.Script : gap; // 上下标的间距也会缩小到 2/3
             if (turn != 0) s.Rotation = turn;
-            Fixer.Place(s, box, 0, 0, 0);
+            Fixer.Place(s, box, (line - Fixer.Baseline(s.TextFrame2.TextRange)) * a.Size, 0, 0); // 加了别的字体后基线会移动
             a.End = b.End;
             b.Shape.Delete();
+        }
+
+        /// <summary>转换出来的图片轮廓都是矩形，但有时和图片的位置差一两磅，画出来就错开了。换成标准的矩形。</summary>
+        public static void SquarePictures(List<PPT.Shape> shapes)
+        {
+            foreach (PPT.Shape s in shapes)
+                if (s.Type == Office.MsoShapeType.msoPicture && s.AutoShapeType == Office.MsoAutoShapeType.msoShapeNotPrimitive) s.AutoShapeType = Office.MsoAutoShapeType.msoShapeRectangle;
         }
 
         /// <summary>裁掉图片四周的透明区域，避免盖住旁边的对象。</summary>

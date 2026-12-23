@@ -13,7 +13,7 @@ namespace PptSvgEditable
     /// <summary>只在插件自己发起转换期间生效；认不出的对话框一律照常显示，交给用户处理。</summary>
     public sealed class Confirm : IDisposable
     {
-        const int CallWndProc = 4, ShowWindowMessage = 0x18, Cloak = 13, RoleTitleBar = 1, RoleText = 0x29, RoleButton = 0x2B, StateDefault = 0x100, StateInvisible = 0x8000, ManyShapes = 2000;
+        const int CallWndProc = 4, ShowWindowMessage = 0x18, Cloak = 13, RoleTitleBar = 1, RoleText = 0x29, RoleButton = 0x2B, StateDefault = 0x100, StateInvisible = 0x8000, ManyShapes = 6000;
 
         delegate IntPtr HookProc(int code, IntPtr w, IntPtr l);
         [StructLayout(LayoutKind.Sequential)] struct Message { public IntPtr l, w; public int msg; public IntPtr hwnd; }
@@ -34,6 +34,9 @@ namespace PptSvgEditable
         readonly HookProc proc; // 必须保留引用，否则会被回收
         readonly Stopwatch shown = new Stopwatch();
         IntPtr hook, dialog;
+
+        /// <summary>用户已经选择逐个拆分，形状再多也不用重复询问。</summary>
+        public bool Sure;
 
         public Confirm()
         {
@@ -86,7 +89,7 @@ namespace PptSvgEditable
         }
 
         // 各语言版本的这句提示里都有“Microsoft Office”，据此识别。
-        static void Walk(IAccessible a, int depth, List<Item> buttons, ref bool known)
+        void Walk(IAccessible a, int depth, List<Item> buttons, ref bool known)
         {
             int n = a.accChildCount, got;
             if (n <= 0 || depth > 8) return;
@@ -104,7 +107,7 @@ namespace PptSvgEditable
                 else if (role is int && (int)role == RoleText)
                 {
                     string text = (at.get_accName(id) ?? "").Replace('\u00A0', ' ');
-                    if (text.Contains("Microsoft Office") && Number(text) <= ManyShapes) known = true; // 形状太多可能卡很久，让用户自己决定
+                    if (text.Contains("Microsoft Office") && (Sure || Number(text) <= ManyShapes)) known = true; // 形状太多可能卡很久，让用户自己决定
                 }
                 if (own != null) Walk(own, depth + 1, buttons, ref known);
             }

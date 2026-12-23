@@ -14,7 +14,7 @@ using PPT = Microsoft.Office.Interop.PowerPoint;
 
 namespace PptSvgEditable
 {
-    sealed class Paint
+    sealed partial class Paint
     {
         const string Svg = "http://www.w3.org/2000/svg", Draw = "http://schemas.openxmlformats.org/drawingml/2006/main";
 
@@ -46,20 +46,25 @@ namespace PptSvgEditable
 
         /// <summary>没有需要特别处理的内容，或者文件读不懂时返回 null，按原来的方式转换。</summary>
         /// <param name="always">即使没有需要特别处理的内容，也要一份改写过的文件（图片旋转、翻转或裁剪过时）。</param>
-        public static Paint Prepare(byte[] svg, bool always)
+        /// <param name="choose">见 Gather。用户取消时抛出 OperationCanceledException。</param>
+        public static Paint Prepare(byte[] svg, bool always, Func<int, int, bool?> choose)
         {
             if (svg == null || svg.Length > 20000000) return null;
             try
             {
                 Paint p = new Paint();
                 p.Load(svg);
-                p.Walk(p.doc.DocumentElement, Affine.Identity, 1);
+                p.Walk(p.doc.DocumentElement, Affine.Identity, 1, null);
+                p.Gather(choose);
                 p.Frame();
+                p.Loosen();
+                p.Bake();
                 if (!p.changed && !always) return null;
                 p.File = Path.Combine(Path.GetTempPath(), "PptSvgEditable-" + Guid.NewGuid().ToString("N") + ".svg");
                 using (XmlTextWriter w = new XmlTextWriter(p.File, new UTF8Encoding(false))) p.doc.Save(w);
                 return p;
             }
+            catch (OperationCanceledException) { throw; }
             catch (Exception) { return null; } // SVG 的写法五花八门，读不懂就按原来的方式转换
         }
 
@@ -105,94 +110,25 @@ namespace PptSvgEditable
             doc.XmlResolver = null; doc.PreserveWhitespace = true;
             using (XmlReader r = XmlReader.Create(new MemoryStream(svg), set)) doc.Load(r);
             if (doc.DocumentType != null) doc.RemoveChild(doc.DocumentType);
-            text = doc.OuterXml.ToUpperInvariant();
+            doc.DocumentElement.RemoveAttribute("content"); // draw.io 的源文件，见 Lost.Slim
+            foreach (XmlElement e in doc.SelectNodes("//*[local-name()='svg' or local-name()='g' or local-name()='defs']")) Without(e, null);
             foreach (XmlElement e in doc.SelectNodes("//*[@id]")) if (!ids.ContainsKey(e.GetAttribute("id"))) ids.Add(e.GetAttribute("id"), e);
             foreach (XmlElement e in doc.SelectNodes("//*[local-name()='style']")) ReadStyle(e.InnerText);
+            Simplify();
+            text = doc.OuterXml.ToUpperInvariant();
             original = (XmlDocument)doc.CloneNode(true);
         }
 
-        // ---------- 样式 ----------
-
-        sealed class Rule { public string[] Path; public int Weight; public Dictionary<string, string> Values; }
-
-        void ReadStyle(string css)
+        // 一次去掉很多子节点，连同它们之间的空白。XmlDocument 逐个删除时，节点越多越慢，几千个点就会卡住
+        static void Without(XmlNode parent, HashSet<XmlNode> gone)
         {
-            css = Regex.Replace(css, @"/\*.*?\*/", "", RegexOptions.Singleline);
-            css = Regex.Replace(css, @"@[\w-]+[^{;]*(?:;|\{(?:[^{}]|\{[^{}]*\})*\})", ""); // @media、@keyframes 等不处理
-            foreach (Match m in Regex.Matches(css, @"([^{}]+)\{([^{}]*)\}"))
-                foreach (string one in m.Groups[1].Value.Split(','))
-                {
-                    Rule r = new Rule();
-                    r.Path = one.Replace(">", " ").Split(new char[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-                    bool simple = r.Path.Length > 0;
-                    foreach (string part in r.Path)
-                    {
-                        if (!Regex.IsMatch(part, @"^(?:\*|[\w-]*)(?:[.#][\w-]+)*$")) simple = false;
-                        foreach (char c in part) r.Weight += c == '#' ? 10000 : c == '.' ? 100 : 0;
-                        if (part[0] != '.' && part[0] != '#' && part[0] != '*') r.Weight++;
-                    }
-                    if (!simple) continue;
-                    r.Values = Declarations(m.Groups[2].Value);
-                    rules.Add(r);
-                }
-        }
-
-        static Dictionary<string, string> Declarations(string css)
-        {
-            Dictionary<string, string> r = new Dictionary<string, string>();
-            foreach (string d in css.Split(';'))
+            List<XmlNode> keep = new List<XmlNode>();
+            for (XmlNode n = parent.FirstChild; n != null; n = parent.FirstChild)
             {
-                int i = d.IndexOf(':');
-                if (i > 0) r[d.Substring(0, i).Trim().ToLowerInvariant()] = d.Substring(i + 1).Replace("!important", "").Trim();
+                parent.RemoveChild(n);
+                if (!(n is XmlCharacterData) && (gone == null || !gone.Contains(n))) keep.Add(n);
             }
-            return r;
-        }
-
-        static bool Fits(XmlElement e, string part)
-        {
-            Match tag = Regex.Match(part, @"^[\w-]+");
-            if (tag.Success && tag.Value != e.LocalName) return false;
-            string classes = " " + Regex.Replace(e.GetAttribute("class"), @"\s+", " ") + " ";
-            foreach (Match m in Regex.Matches(part, @"([.#])([\w-]+)"))
-                if (m.Groups[1].Value == "#" ? e.GetAttribute("id") != m.Groups[2].Value : !classes.Contains(" " + m.Groups[2].Value + " ")) return false;
-            return true;
-        }
-
-        static bool Fits(XmlElement e, Rule r)
-        {
-            if (!Fits(e, r.Path[r.Path.Length - 1])) return false;
-            XmlElement up = e.ParentNode as XmlElement;
-            for (int i = r.Path.Length - 2; i >= 0; i--)
-            {
-                while (up != null && !Fits(up, r.Path[i])) up = up.ParentNode as XmlElement;
-                if (up == null) return false;
-                up = up.ParentNode as XmlElement;
-            }
-            return true;
-        }
-
-        // 元素自己的样式：style 属性优先，其次是样式表，最后是普通属性
-        string Own(XmlElement e, string name)
-        {
-            string v;
-            if (e.HasAttribute("style") && Declarations(e.GetAttribute("style")).TryGetValue(name, out v)) return v;
-            string best = null;
-            int weight = -1;
-            foreach (Rule r in rules)
-                if (r.Weight >= weight && r.Values.TryGetValue(name, out v) && Fits(e, r)) { best = v; weight = r.Weight; }
-            if (best != null) return best;
-            return e.HasAttribute(name) ? e.GetAttribute(name).Trim() : null;
-        }
-
-        // 加上从上层继承的样式
-        string Style(XmlElement e, string name)
-        {
-            for (XmlElement x = e; x != null; x = x.ParentNode as XmlElement)
-            {
-                string v = Own(x, name);
-                if (v != null && v != "inherit") return v;
-            }
-            return null;
+            foreach (XmlNode n in keep) parent.AppendChild(n);
         }
 
         static void SetStyle(XmlElement e, string name, string value)
@@ -230,6 +166,8 @@ namespace PptSvgEditable
             }
             if (s.Length == 5 && s[0] == '#') s = s.Substring(0, 4);
             if (s.Length == 9 && s[0] == '#') s = s.Substring(0, 7);
+            if (s.IndexOf('(') > 0) { double own = 1; Color c; if (Function(s, e, ref own, out c)) { alpha *= own; return c; } }
+            if (s.EndsWith("grey", StringComparison.OrdinalIgnoreCase)) s = s.Substring(0, s.Length - 2) + "ay";
             try { return ColorTranslator.FromHtml(s); } catch (Exception) { return Color.Black; } // 不认识的颜色名
         }
 
@@ -245,23 +183,46 @@ namespace PptSvgEditable
             return false;
         }
 
-        void Walk(XmlElement e, Affine space, double fade)
+        void Walk(XmlElement e, Affine space, double fade, Region region)
         {
             if (e.NamespaceURI != Svg || Definition(e.LocalName) || Own(e, "display") == "none") return;
             bool root = e == doc.DocumentElement;
+            Affine above = space;
             space = space * Affine.Parse(e.GetAttribute("transform"));
             double own = Math.Max(0, Math.Min(1, Number(Own(e, "opacity"), 1)));
-            if (e.LocalName == "use" && Expand(ref e)) own = Math.Max(0, Math.Min(1, Number(Own(e, "opacity"), 1)));
+            if (e.LocalName == "use")
+            {
+                int reach = Reach(e, space, Limit(e, space, region));
+                if (reach < 0) { e.ParentNode.RemoveChild(e); changed = true; return; }
+                if (Expand(ref e, reach == 0)) own = Math.Max(0, Math.Min(1, Number(Own(e, "opacity"), 1)));
+                else if (e.HasAttribute("transform")) // PowerPoint 转换时忽略 use 自己的变换（Matplotlib 用路径写的字会叠在一起），移到外层
+                {
+                    XmlElement g = doc.CreateElement("g", Svg);
+                    g.SetAttribute("transform", e.GetAttribute("transform")); e.RemoveAttribute("transform");
+                    e.ParentNode.ReplaceChild(g, e); g.AppendChild(e); changed = true;
+                }
+            }
+            if (e.LocalName == "svg" && !root)
+            {
+                double[] port = Port(e);
+                XmlElement g = Flat(e, Unit(e.GetAttribute("x")), Unit(e.GetAttribute("y")), e.HasAttribute("width") ? Unit(e.GetAttribute("width")) : port[0], e.HasAttribute("height") ? Unit(e.GetAttribute("height")) : port[1]);
+                if (e.HasAttribute("transform")) g.SetAttribute("transform", e.GetAttribute("transform") + " " + g.GetAttribute("transform"));
+                e.ParentNode.ReplaceChild(g, e); changed = true;
+                Walk(g, above, fade, region);
+                return;
+            }
+            region = Limit(e, space, region);
             switch (e.LocalName)
             {
                 case "svg": case "g": case "a": case "switch":
-                    if (e.LocalName == "svg" && !root) space = space * Inner(e);
                     if (own < 1) { SetStyle(e, "opacity", "1"); changed = true; }
                     List<XmlElement> children = new List<XmlElement>();
                     foreach (XmlNode n in e.ChildNodes) if (n is XmlElement) children.Add((XmlElement)n);
-                    foreach (XmlElement c in children) Walk(c, space, fade * own);
+                    foreach (XmlElement c in children) Walk(c, space, fade * own, region);
                     return;
                 case "text":
+                    if (Outside(e, space, region)) { e.ParentNode.RemoveChild(e); changed = true; return; }
+                    Remember(e);
                     Solid(e, "fill");
                     if (fade * own < 1) // 文字的 opacity 会被忽略，fill-opacity 有效
                     {
@@ -274,11 +235,18 @@ namespace PptSvgEditable
                     if (fade < 1) SetStyle(e, "opacity", Text(fade * own));
                     Outline shape = Shape(e);
                     if (shape.Empty) return;
+                    if ((Style(e, "stroke") ?? "none") != "none" && (Unit(Style(e, "stroke-width") ?? "1") <= 0 || Number(Style(e, "stroke-opacity"), 1) <= 0)) { SetStyle(e, "stroke", "none"); changed = true; } // 宽度为 0 的线会变成细线
+                    Clear(e, "fill"); Clear(e, "stroke");
                     Solid(e, "fill"); Solid(e, "stroke");
                     Code(e, "fill", shape, space);
                     Code(e, "stroke", shape, space);
                     Markers(e, shape);
-                    Uneven(e, space);
+                    if (Trim(e, shape, space, region)) Finish(e, space);
+                    return;
+                case "image":
+                    if (!Window(e, space, region)) return;
+                    if (fade * own < 1 && Faint(e, fade * own)) { SetStyle(e, "opacity", "1"); changed = true; }
+                    else if (fade < 1) SetStyle(e, "opacity", Text(fade * own));
                     return;
                 default:
                     if (fade < 1) SetStyle(e, "opacity", Text(fade * own));
@@ -286,14 +254,14 @@ namespace PptSvgEditable
             }
         }
 
-        // 嵌套的 svg 元素有自己的画布
-        static Affine Inner(XmlElement e)
+        // 完全透明的颜色会被 PowerPoint 画成黑色
+        void Clear(XmlElement e, string name)
         {
-            Affine m = Affine.Move(Number(e.GetAttribute("x"), 0), Number(e.GetAttribute("y"), 0));
-            double[] v = Outline.Numbers(e.GetAttribute("viewBox"));
-            double w = Number(e.GetAttribute("width"), 0), h = Number(e.GetAttribute("height"), 0);
-            if (v.Length != 4 || w <= 0 || h <= 0 || e.GetAttribute("width").EndsWith("%")) return m;
-            return m * Fit(v, w, h, e.GetAttribute("preserveAspectRatio"));
+            string v = Style(e, name);
+            if (v == null || v == "none" || v.StartsWith("url") || v.StartsWith("#") && v.Length != 5 && v.Length != 9) return;
+            double alpha = 1;
+            Parse(v, e, ref alpha);
+            if (alpha <= 0) { SetStyle(e, name, "none"); changed = true; }
         }
 
         // viewBox 放进 w×h 的画布，默认等比例居中
@@ -307,25 +275,79 @@ namespace PptSvgEditable
         }
 
         // 引用的内容里有渐变、图案或标记时，把 use 换成实际内容，每一处才能各自计算
-        bool Expand(ref XmlElement e)
+        int expanded;
+        long spread; // 展开增加的字数
+        Dictionary<string, XmlElement> untouched;
+
+        // 被引用的元素可能已经改写过（渐变换成了记号、边缘裁掉了），所以一律从没有动过的原件里取
+        XmlElement Untouched(string id)
+        {
+            if (untouched == null)
+            {
+                untouched = new Dictionary<string, XmlElement>();
+                foreach (XmlElement e in original.SelectNodes("//*[@id]")) if (!untouched.ContainsKey(e.GetAttribute("id"))) untouched.Add(e.GetAttribute("id"), e);
+            }
+            XmlElement r;
+            return id != null && untouched.TryGetValue(id, out r) ? r : null;
+        }
+
+        sealed class Extent { public long Length; public bool Rich, Nested; }
+        readonly Dictionary<string, Extent> extents = new Dictionary<string, Extent>();
+
+        // 引用的内容（连同它再引用的）有多长，里面有没有需要各自计算的东西。循环引用时返回 null
+        Extent Measure(string id, HashSet<string> open)
+        {
+            Extent x;
+            if (extents.TryGetValue(id, out x)) return x;
+            XmlElement t = Untouched(id);
+            if (t == null) return extents[id] = new Extent();
+            if (!open.Add(id)) return null;
+            string all = t.OuterXml;
+            x = new Extent { Length = all.Length, Rich = t.HasAttribute("class") || Regex.IsMatch(all, @"url\(|opacity|marker-|dasharray") };
+            for (XmlNode p = t; p is XmlElement && !Definition(p.LocalName); p = p.ParentNode) if (p == original.DocumentElement) x.Rich = true; // 它自己也画在图上，会被改写
+            foreach (XmlElement u in t.SelectNodes("descendant-or-self::*[local-name()='use']"))
+            {
+                string next = Link(u);
+                if (next == null) continue;
+                Extent y = Measure(next, open);
+                if (y == null) return null;
+                x.Nested = true; x.Length += y.Length; x.Rich |= y.Rich;
+            }
+            open.Remove(id);
+            return extents[id] = x;
+        }
+
+        bool Expand(ref XmlElement e, bool force)
         {
             string id = Link(e);
-            XmlElement target;
-            if (id == null || !ids.TryGetValue(id, out target) || target.LocalName == "symbol" || target.LocalName == "svg") return false;
-            bool needed = Regex.IsMatch(target.OuterXml, @"url\(|opacity|marker-") || Target(Style(e, "fill")) != null || Target(Style(e, "stroke")) != null || target.HasAttribute("class");
+            XmlElement target = Untouched(id);
+            if (target == null) return false;
+            Extent extent = Measure(id, new HashSet<string>());
+            if (extent == null || spread + extent.Length > 8000000) return false;
+            bool canvas = target.LocalName == "symbol" || target.LocalName == "svg"; // PowerPoint 会忽略它们的画布和大小
+            bool needed = force || canvas || extent.Rich || extent.Nested || Target(Style(e, "fill")) != null || Target(Style(e, "stroke")) != null;
             if (!needed) return false;
-            foreach (XmlNode n in target.SelectNodes("descendant-or-self::*[local-name()='use']")) return false; // 层层引用的不展开
+            if (++expanded > 20000) return false;
+            spread += extent.Length;
             XmlElement g = doc.CreateElement("g", Svg);
             foreach (XmlAttribute a in e.Attributes)
                 if (a.LocalName != "href" && a.Name != "x" && a.Name != "y" && a.Name != "width" && a.Name != "height") g.SetAttribute(a.LocalName, a.NamespaceURI, a.Value);
             XmlElement at = doc.CreateElement("g", Svg);
             at.SetAttribute("transform", Affine.Move(Number(e.GetAttribute("x"), 0), Number(e.GetAttribute("y"), 0)).ToString());
-            XmlElement copy = (XmlElement)target.CloneNode(true);
+            double[] port = canvas ? Port(e) : null;
+            XmlElement copy = canvas ? Flat(target, 0, 0, Across(e, target, "width", port[0]), Across(e, target, "height", port[1])) : (XmlElement)doc.ImportNode(target, true);
             foreach (XmlElement x in copy.SelectNodes("descendant-or-self::*[@id]")) x.RemoveAttribute("id");
             at.AppendChild(copy); g.AppendChild(at);
             e.ParentNode.ReplaceChild(g, e);
             e = g; changed = true;
             return true;
+        }
+
+        // use 的宽高优先，其次是被引用的元素自己的，最后是整个画布
+        static double Across(XmlElement use, XmlElement target, string name, double port)
+        {
+            string v = use.HasAttribute(name) ? use.GetAttribute(name) : target.GetAttribute(name);
+            return v.Length == 0 || v == "auto" ? port : v.EndsWith("%") ? Number(v, port, port) : Unit(v);
         }
 
         static string Link(XmlElement e)
@@ -384,7 +406,7 @@ namespace PptSvgEditable
         }
 
         // 图形的边线，写成路径
-        static string Edge(XmlElement e)
+        internal static string Edge(XmlElement e)
         {
             if (e.LocalName != "rect" && e.LocalName != "circle" && e.LocalName != "ellipse") return Shape(e).Data;
             Outline b = Shape(e);

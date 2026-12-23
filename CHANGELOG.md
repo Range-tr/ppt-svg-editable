@@ -1,5 +1,20 @@
 # Changelog / 更新记录
 
+## 1.1.0
+
+- Figures that would become more than 1,000 objects: choose to merge matching data points into one object each, or split them all / 拆开后超过 1000 个对象的图：可以选择把同一种数据点合并成一个对象，也可以逐个拆分
+- Works with files from many more programs, checked with figures from draw.io, Mermaid, PlantUML, Graphviz, Matplotlib, Plotly, ECharts, Vega, ggplot2, gnuplot, LibreOffice, Tableau, QGIS, ChemDraw, TikZ, Excalidraw and others / 支持更多软件导出的文件，用 draw.io、Mermaid、PlantUML、Graphviz、Matplotlib、Plotly、ECharts、Vega、ggplot2、gnuplot、LibreOffice、Tableau、QGIS、ChemDraw、TikZ、Excalidraw 等软件的图检查过
+- Text in draw.io and Mermaid figures stays text when the file is opened with Import SVG. When such a figure was dragged onto the slide, Make Editable offers to use the original file / 用“导入 SVG”打开 draw.io、Mermaid 的图，文字仍是文字；如果图是拖进幻灯片的，“转为可编辑”会提醒选择原来的文件
+- draw.io files too large for PowerPoint to open can be converted / PowerPoint 打不开的大型 draw.io 文件也能转换
+- Splitting a combined figure again keeps labels in one piece, and lines, pictures and arrows in the right place and width / 组合后再次拆分，标签不会散开，线条、图片和箭头的位置和粗细保持准确
+- Clipped shapes and pictures stay clipped / 裁剪过的图形和图片仍然保持裁剪
+- Bold, italic or underlined words inside a line, letter spacing, and lines mixing Chinese and English match the original / 一行里部分加粗、倾斜、加下划线的文字，字符间距，以及中英文混排，都和原图一致
+- Labels centered on a line, common in ECharts and D3 charts, keep their height / ECharts、D3 图表里常见的垂直居中文字，高度和原图一致
+- Gradients stay when a shape is reused several times in one figure / 一个图形在图里重复使用多次时，渐变不再丢失
+- Figures with many nested groups or thousands of objects convert much faster / 嵌套组很多或有几千个对象的图，转换快得多
+- Redo works after an import is undone / 撤销导入后可以重做
+- Smaller download: the video now plays on a web page / 下载包更小：视频改为在网页上播放
+
 ## 1.0.0
 
 First public version. / 首个公开版本。

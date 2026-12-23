@@ -15,20 +15,22 @@ namespace PptSvgEditable
         public static bool IsSvg(PPT.Shape s) { return (int)s.Type == Graphic; }
 
         /// <summary>刚转换出来的形状：逐段计算比例（SVG 内部可能有嵌套缩放），并还原上下标。</summary>
-        public static int FixConverted(List<PPT.Shape> shapes)
+        /// <param name="restyle">改字的粗细等格式。文字框会跟着变宽变窄，所以要在量好尺寸以后做。</param>
+        public static int FixConverted(List<PPT.Shape> shapes, Action<List<PPT.Shape>> restyle)
         {
             List<PPT.Shape> texts = Texts(shapes);
             List<float[]> boxes = new List<float[]>();
             List<float> ratios = new List<float>(), own = new List<float>();
             foreach (PPT.Shape s in texts) boxes.Add(Box(s));
+            if (restyle != null) restyle(texts);
             UseOwnFontForSymbols(texts, true);
             for (int i = 0; i < texts.Count; i++)
             {
                 PPT.Shape s = texts[i];
                 float[] box = boxes[i];
                 float k = Ratio(s, box);
-                // 带字符间距的文字，框宽本身不准，改用其他文字的中位数
-                if (HasSpacing(s)) { own.Add(0); continue; }
+                // 带字符间距的文字，框宽本身不准；汉字中间的 × ° 等符号会换成全角的字体，也量不准。改用其他文字的中位数
+                if (HasSpacing(s) || Wide(s.TextFrame2.TextRange.Text)) { own.Add(0); continue; }
                 own.Add(k);
                 if (k > 0) ratios.Add(k);
             }
@@ -79,6 +81,14 @@ namespace PptSvgEditable
                 else if (IsText(s)) r.Add(s);
             }
             return r;
+        }
+
+        // 既有汉字，又有 ASCII 以外的符号
+        static bool Wide(string text)
+        {
+            bool han = false, sign = false;
+            foreach (char x in text) if (x >= 0x2E80) han = true; else if (x > 0x7F) sign = true;
+            return han && sign;
         }
 
         internal static bool IsText(PPT.Shape s)
@@ -200,24 +210,51 @@ namespace PptSvgEditable
                 using (FontFamily ff = new FontFamily(name))
                 {
                     float em = ff.GetEmHeight(FontStyle.Regular);
-                    return new float[] { ff.GetCellAscent(FontStyle.Regular) / em, ff.GetCellDescent(FontStyle.Regular) / em };
+                    return new float[] { ff.GetCellAscent(FontStyle.Regular) / em, ff.GetCellDescent(FontStyle.Regular) / em, ff.GetLineSpacing(FontStyle.Regular) / em };
                 }
             }
             catch (ArgumentException) { return null; }
         }
 
-        // PowerPoint 实际画基线的位置：文字顶部往下 1.2 × a / (a + d)。
-        internal static float Baseline(Office.Font2 f, string text)
+        // 一行里用到的各种字体（字号和开头相同的部分）的上高、下深
+        static List<float[]> Used(Office.TextRange2 all)
         {
-            float[] m = Metrics(f, text);
-            return m == null ? 0.97f : 1.2f * m[0] / (m[0] + m[1]);
+            List<float[]> r = new List<float[]>();
+            float size = 0;
+            foreach (Office.TextRange2 run in all.get_Runs(-1, -1))
+            {
+                Office.Font2 f = run.Font;
+                string text = run.Text;
+                if (size == 0) size = f.Size;
+                if (text.Trim().Length == 0 || Math.Abs(f.BaselineOffset) > 0.0001f || Math.Abs(f.Size / size - 1) > 0.05f) continue;
+                float[] m = Metrics(f, text);
+                if (m != null && m[0] + m[1] > 0) r.Add(m);
+            }
+            if (r.Count == 0) { float[] m = Metrics(all.get_Characters(1, 1).Font, all.Text); if (m != null && m[0] + m[1] > 0) r.Add(m); }
+            return r;
         }
 
-        // SVG 转换器却按字体原始上高 a 摆放文本框，返回两者之差。
-        static float BaselineError(Office.Font2 f, string text)
+        // PowerPoint 实际画基线的位置：行高固定为字号的 1.2 倍，每种字体按 a / (a + d) 分配，几种字体混排时取最靠上的。
+        internal static float Baseline(Office.TextRange2 all)
         {
-            float[] m = Metrics(f, text);
-            return m == null ? 0 : m[0] - 1.2f * m[0] / (m[0] + m[1]);
+            float r = float.MaxValue;
+            foreach (float[] m in Used(all)) r = Math.Min(r, 1.2f * m[0] / (m[0] + m[1]));
+            return r == float.MaxValue ? 0.97f : r;
+        }
+
+        // SVG 转换器却按各字体原始上高 a 里最大的摆放文本框，返回两者之差。
+        // high 是转换后一行的高度（除以字号）。有的字体用过一次以后，转换器会把行间的空隙也算进上高，从高度可以看出来。
+        static float BaselineError(Office.TextRange2 all, float high)
+        {
+            float top = 0, low = 0, gap = 0;
+            foreach (float[] m in Used(all)) { top = Math.Max(top, m[0]); low = Math.Max(low, m[1]); }
+            if (top == 0) return 0;
+            foreach (float[] m in Used(all))
+            {
+                float g = m[2] - m[0] - m[1];
+                if (g > 0.02f && Math.Abs(high - top - low - g) < Math.Min(0.03f, g / 2)) gap = g;
+            }
+            return top + gap - Baseline(all);
         }
 
         // 转换后框宽是正确的，字号却没有缩放。让文本框按当前字号重新排版，两个宽度之比就是缩放比例。
@@ -268,11 +305,12 @@ namespace PptSvgEditable
                 }
                 Office.Font2 f = all.get_Characters(start[i], len[i]).Font;
                 if (Math.Abs(offset - bl[i]) > 0.0001f) f.BaselineOffset = offset;
-                f.Size = Math.Max(1f, (float)Math.Round(sz * k, 2));
+                f.Size = Math.Min(4000f, Math.Max(1f, (float)Math.Round(sz * k, 2))); // PowerPoint 只接受 1 到 4000
                 if (Math.Abs(sp[i]) > 0.01f) f.Spacing = sp[i] * k * (fixScripts ? 0.75f : 1); // 转换器把字符间距的 px 直接当成了 pt
             }
             float main = Math.Abs(bl[0]) > 0.0001f ? size[0] / Script : size[0];
-            float shift = (over + BaselineError(all.get_Characters(1, 1).Font, all.Text) * main) * k;
+            float high = (box[3] - s.TextFrame.MarginTop - s.TextFrame.MarginBottom) / (main * k);
+            float shift = (over + BaselineError(all, high) * main) * k;
             // 去掉文本框默认的空白边距，框贴着文字，紧挨着的对象才好选
             PPT.TextFrame tf = s.TextFrame;
             float ml = tf.MarginLeft, mt = tf.MarginTop;

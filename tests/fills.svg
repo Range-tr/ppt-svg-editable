@@ -38,4 +38,6 @@
 <g transform="scale(2.5 1)"><path d="M20 345L36 370L50 345" fill="none" stroke="#06c" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M58 350H84" stroke="#c00" stroke-width="5" stroke-dasharray="5 3" marker-end="url(#ar)" opacity=".5"/></g>
 <rect transform="matrix(2 0 0 .7 260 340)" width="40" height="45" rx="10" fill="#fe9" stroke="url(#lg)" stroke-width="6"/>
 <ellipse transform="rotate(20 420 355) translate(420 355) scale(2 .6)" rx="22" ry="20" fill="url(#rg)" stroke="#333" stroke-width="4" stroke-opacity=".6"/>
+<rect id="one" x="240" y="152" width="24" height="16" fill="url(#lg)" stroke="#333"/><use xlink:href="#one" id="two" x="32"/><use xlink:href="#two" transform="translate(32 0)"/>
+<path d="M455 220h85" stroke="#999"/><text x="497" y="220" text-anchor="middle" dominant-baseline="central" font-size="16" font-family="Arial">middle</text>
 </svg>

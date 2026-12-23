@@ -11,7 +11,7 @@ using PPT = Microsoft.Office.Interop.PowerPoint;
 [assembly: AssemblyProduct("PPT SVG Editable")]
 [assembly: AssemblyDescription("Turns SVG pictures into editable PowerPoint objects")]
 [assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 namespace PptSvgEditable
 {
@@ -44,6 +44,8 @@ namespace PptSvgEditable
         OneUndo undo;
         Shortcuts shortcuts;
         Office.IRibbonUI ribbon;
+        string widths; // 由插件组合成的 SVG 里用到的线宽
+        string dots; // 由插件组合成的 SVG 里，哪些形状是合并过的点
         string[] texts; // 由插件组合成的 SVG 里每段文字的原文
         byte[] look; // 转换前的画面，用来判断转换后有没有偏移
 
@@ -58,6 +60,7 @@ namespace PptSvgEditable
             undo = new OneUndo(app, delegate { return timer != null; });
             shortcuts = new Shortcuts(app, delegate(int i) { if (i == Shortcuts.CombineToSvg) OnCombine(null); else OnConvert(null); });
             if (ribbon != null) ribbon.Invalidate();
+            Package.Tidy();
         }
 
         /// <summary>供脚本和宏调用。转换是异步的，等 Busy 变为 false 即完成。</summary>
@@ -145,8 +148,10 @@ namespace PptSvgEditable
             foreach (string f in paths)
             {
                 PPT.Shape g;
-                try { g = s.Shapes.AddPicture(f, Office.MsoTriState.msoFalse, Office.MsoTriState.msoTrue, 0, 0, -1, -1); }
+                string slim = Lost.Slim(f);
+                try { g = s.Shapes.AddPicture(slim ?? f, Office.MsoTriState.msoFalse, Office.MsoTriState.msoTrue, 0, 0, -1, -1); }
                 catch (Exception) { Tell(Lang.T("PowerPoint 无法打开这个文件。需要 PowerPoint 2019 或更新的版本，文件也要是有效的 SVG：", "PowerPoint could not open this file. It must be a valid SVG, and PowerPoint 2019 or later is needed: ") + System.IO.Path.GetFileName(f)); continue; }
+                finally { if (slim != null) Package.TryDelete(slim); }
                 g.LockAspectRatio = Office.MsoTriState.msoTrue;
                 float k = Math.Min(ps.SlideWidth / g.Width, ps.SlideHeight / g.Height);
                 if (k < 1) g.Width = g.Width * k;
@@ -186,6 +191,7 @@ namespace PptSvgEditable
                 List<PPT.Shape> parts = new List<PPT.Shape>();
                 if (sel.Type == PPT.PpSelectionType.ppSelectionShapes || sel.Type == PPT.PpSelectionType.ppSelectionText)
                     foreach (PPT.Shape x in sel.ShapeRange) parts.Add(x);
+                if (parts.Count == 1) parts[0] = Points.Layer(parts[0]) ?? parts[0]; // 选中的是一组合并好的点，也按整张图处理
                 if (parts.Count == 1 && parts[0].Type != Office.MsoShapeType.msoGroup)
                 {
                     if (Fixer.IsSvg(parts[0])) { Tell(Lang.T("选中的已经是一张 SVG 图片。", "The selected object is already an SVG picture.")); return; }
@@ -248,7 +254,7 @@ namespace PptSvgEditable
             slide = s; queue.Clear(); done.Clear(); source = 0; paint = null; copied = null;
             foreach (int i in ids) queue.Enqueue(i);
             current = 0; failed = 0;
-            confirm = new Confirm();
+            confirm = new Confirm { Sure = ManyObjects != 0 };
             timer = new Timer(); timer.Interval = 50; timer.Tick += Tick; timer.Start();
         }
 
@@ -281,9 +287,22 @@ namespace PptSvgEditable
                     // 这里只算出可能的偏移量，转换后和原图对比，确实偏了才修正。
                     dx = dy = 0; look = null;
                     byte[] file;
-                    if (!files.TryGetValue(g.Id, out file)) file = Package.Svg(slide, g.Id);
+                    if (!files.TryGetValue(g.Id, out file))
+                    {
+                        file = Package.Svg(slide, g.Id);
+                        if (ManyObjects == 0 && Lost.Found(file)) { file = Original(g, file); if (file == null) return; }
+                    }
+                    float[] size = Lost.Size(file, fw, fh);
+                    if (size != null) // 原图只是一个小方块：以它为中心放大到应有的大小，但不超出幻灯片
+                    {
+                        PPT.PageSetup page = ((PPT.Presentation)slide.Parent).PageSetup;
+                        float k = Math.Min(1, Math.Min(page.SlideWidth / size[0], page.SlideHeight / size[1]));
+                        float cx = fl + fw / 2, cy = ft + fh / 2; fw = size[0] * k; fh = size[1] * k;
+                        fl = Math.Max(0, Math.Min(page.SlideWidth - fw, cx - fw / 2)); ft = Math.Max(0, Math.Min(page.SlideHeight - fh, cy - fh / 2));
+                    }
                     Pose moved = Pose.Of(g);
-                    if (file != null) paint = Paint.Prepare(file, moved != null);
+                    try { if (file != null) paint = Paint.Prepare(file, moved != null, Choose); }
+                    catch (OperationCanceledException) { return; } // 用户取消，原图不动
                     if (paint != null) { if (moved != null) { pose = moved; pose.Whole(ref fl, ref ft, ref fw, ref fh); } }
                     else if (Math.Abs(g.Rotation) < 0.01f) // 文件读不懂时的办法
                     {
@@ -291,9 +310,9 @@ namespace PptSvgEditable
                         if (v != null) { dx = v[0] * fw / v[2]; dy = v[1] * fh / v[3]; }
                         if (dx != 0 || dy != 0) look = Arrange.Render(slide);
                     }
-                    texts = Combine.Texts(g);
+                    texts = Combine.Texts(g); widths = Combine.Widths(g); dots = Points.Note(g);
                     before = Ids(); // 在放上副本之前记，失败时才知道哪些该拿掉
-                    if (paint != null) g = Swap(g);
+                    g = Swap(g);
                     current = g.Id; idle = 0;
                     FocusSlide();
                     g.Select(Office.MsoTriState.msoTrue);
@@ -313,8 +332,10 @@ namespace PptSvgEditable
                 string name = made[0].Name;
                 current = 0;
                 made = Arrange.Flatten(made);
+                if (made.Count == 0) { Restore(); failed++; return; } // 什么都没拆出来
                 Arrange.Settle(made);
-                Fixer.FixConverted(made); // 先修好文字再比较位置，否则过大的文字会盖住画面
+                Arrange.SquarePictures(made);
+                Fixer.FixConverted(made, paint == null ? null : (Action<List<PPT.Shape>>)paint.Restyle); // 先修好文字再比较位置，否则过大的文字会盖住画面
                 if (look != null) { Arrange.UndoOffset(slide, look, made, dx, dy); look = null; }
                 Fixer.CropToCanvas(made, fl, ft, fw, fh);
                 made = Arrange.MergeText(made, texts);
@@ -322,34 +343,85 @@ namespace PptSvgEditable
                 Arrange.LowerPictures(slide, made);
                 Arrange.Name(made);
                 if (paint != null)
+                {
                     try { paint.Apply(app, slide, made, fl, ft, fw, fh); }
                     catch (Exception) { } // 这时已经换成接近的纯色，其余部分照样可用
+                    paint.Recolor(made);
+                }
+                if (widths.Length > 0) Combine.Weigh(made, widths, fw);
+                Points.Recall(dots, made, fl, ft, fw, fh);
                 if (pose != null && source != 0) made = pose.Restore(slide, made);
                 pose = null;
                 Combine.Mark(made);
+                made = Points.Group(slide, made);
                 if (source != 0) { PPT.Shape old = Find(source); if (old != null) old.Delete(); source = 0; }
                 paint = null;
-                undo.Add(slide.SlideID, svg, copied, raw, name);
+                undo.Add(slide.SlideID, svg, copied, raw, name, files.ContainsKey(svg) ? made : null);
                 copied = null;
                 foreach (PPT.Shape x in made) done.Add(x.Id);
-                if (queue.Count == 0) SelectIds(done); // 全部选中，直接看到有哪些可编辑的对象
+                if (queue.Count == 0 && done.Count <= 3000) SelectIds(done); // 全部选中，直接看到有哪些可编辑的对象。几千个一起选中时 PowerPoint 会停住半分钟
             }
             catch (COMException ex)
             {
-                if (current == 0 && source != 0) { Restore(); failed++; } // 收尾时出错，回到原图
-                if (++idle > 200) { Restore(); Stop(); Tell(Lang.T("转换没有完成：", "The conversion did not finish: ") + ex.Message); } // PowerPoint 正忙时会短暂报错，稍后重试
+                if (current == 0 && source != 0) { Log(ex); Restore(); failed++; } // 收尾时出错，回到原图
+                if (++idle > 200) { Log(ex); Restore(); Stop(); Tell(Lang.T("转换没有完成：", "The conversion did not finish: ") + ex.Message); } // PowerPoint 正忙时会短暂报错，稍后重试
             }
-            catch (Exception ex) { Restore(); Stop(); Tell(Lang.T("转换没有完成：", "The conversion did not finish: ") + ex.Message); }
+            catch (Exception ex) { Log(ex); Restore(); Stop(); Tell(Lang.T("转换没有完成：", "The conversion did not finish: ") + ex.Message); }
+        }
+
+        /// <summary>供脚本和宏调用：对象太多时怎么办。0 询问，1 合并同类的点，2 逐个拆分。</summary>
+        public int ManyObjects { get; set; }
+
+        // PowerPoint 插入图片时丢了内容，让用户选择原来的文件。取消时返回 null
+        byte[] Original(PPT.Shape g, byte[] now)
+        {
+            timer.Stop(); // 窗口开着时定时器仍会触发，先停下
+            try
+            {
+                IntPtr window = new IntPtr(app.HWND);
+                bool? answer = Ask.Lost(window);
+                if (answer == null) return null;
+                if (answer == false) return now;
+                string path = Ask.File(window, ((PPT.Presentation)slide.Parent).Path);
+                if (path == null) return null;
+                byte[] file = System.IO.File.ReadAllBytes(path);
+                float[] a = Package.ViewBox(new System.IO.MemoryStream(now)), b = Package.ViewBox(new System.IO.MemoryStream(file));
+                if (a != null && b != null && Math.Abs(a[2] * b[3] / (a[3] * b[2]) - 1) > 0.02 && !Ask.Different(window)) return null;
+                return file;
+            }
+            finally { if (timer != null) timer.Start(); }
+        }
+
+        // 对象太多、又有大量同样的点时，让用户选择。返回 true 合并，false 逐个拆分，null 取消。
+        bool? Choose(int now, int merged)
+        {
+            bool? answer;
+            timer.Stop(); // 窗口开着时定时器仍会触发，先停下
+            try { answer = ManyObjects == 1 ? true : ManyObjects == 2 ? false : Ask.Merge(new IntPtr(app.HWND), now, merged); }
+            finally { if (timer != null) timer.Start(); }
+            confirm.Sure = answer == false;
+            return answer;
         }
 
         // 把改写过的 SVG 放在原图的位置上，用它来转换。原图先藏起来，成功后才删除。
         PPT.Shape Swap(PPT.Shape g)
         {
             PPT.Shape c;
+            if (paint == null) // 不需要改写。也用副本来转换，万一什么都没拆出来，原图还在
+            {
+                try { c = g.Duplicate()[1]; c.Left = g.Left; c.Top = g.Top; } catch (COMException) { return g; }
+                return Instead(g, c);
+            }
             string file = paint.File;
             try { c = slide.Shapes.AddPicture(file, Office.MsoTriState.msoFalse, Office.MsoTriState.msoTrue, fl, ft, (float)(fw * paint.WideX), (float)(fh * paint.WideY)); }
             catch (COMException) { paint = null; pose = null; fl = g.Left; ft = g.Top; fw = g.Width; fh = g.Height; return g; }
             finally { Package.TryDelete(file); }
+            return Instead(g, c);
+        }
+
+        // 副本 c 放在原图 g 的上面一层，原图藏起来
+        PPT.Shape Instead(PPT.Shape g, PPT.Shape c)
+        {
             source = g.Id;
             c.Name = copied = "PptSvgEditable-" + Guid.NewGuid().ToString("N");
             int z = g.ZOrderPosition;
@@ -413,7 +485,13 @@ namespace PptSvgEditable
 
         void Guard(MethodInvoker f)
         {
-            try { f(); } catch (Exception ex) { Tell(Lang.T("操作失败：", "Something went wrong: ") + ex.Message); }
+            try { f(); } catch (Exception ex) { Log(ex); Tell(Lang.T("操作失败：", "Something went wrong: ") + ex.Message); }
+        }
+
+        // 出错的位置记在临时文件夹里，反馈问题时可以附上
+        static void Log(Exception ex)
+        {
+            try { System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "PptSvgEditable.log"), DateTime.Now + "\r\n" + ex); } catch (Exception) { }
         }
 
         static void Tell(string m) { MessageBox.Show(m, Lang.Title, MessageBoxButtons.OK, MessageBoxIcon.Information); }

@@ -6,13 +6,13 @@
 <img alt="平台：Windows" src="https://img.shields.io/badge/平台-Windows-2B4690?style=flat-square">
 </p>
 
-<p align="center"><b>简体中文</b> · <a href="README.en.md">English</a><br><br><a href="#安装">安装</a> · <a href="#使用">使用</a> · <a href="docs/demo.mp4">观看视频</a> · <a href="#反馈问题">反馈问题</a> · <a href="CONTRIBUTING.md">参与改进</a></p>
+<p align="center"><b>简体中文</b> · <a href="README.en.md">English</a><br><br><a href="#安装">安装</a> · <a href="#使用">使用</a> · <a href="https://range-tr.github.io/ppt-svg-editable/">观看视频</a> · <a href="#反馈问题">反馈问题</a> · <a href="CONTRIBUTING.md">参与改进</a></p>
 
-PPT SVG Editable 是一个 PowerPoint 插件，让你直接在幻灯片里修改 SVG 图。无论是 Origin 绘图软件、Matplotlib、Illustrator、Inkscape 等软件导出的图，还是从网上下载的 SVG 素材，都可以使用。它把 SVG 图片变成一个个独立的文字、线条和形状，并保持和原图一致的外观。
+PPT SVG Editable 是一个 PowerPoint 插件，让你直接在幻灯片里修改 SVG 图。无论是 Origin 绘图软件、Matplotlib、Illustrator、Inkscape、draw.io 等软件导出的图，还是从网上下载的 SVG 素材，都可以使用。它把 SVG 图片变成一个个独立的文字、线条和形状，并保持和原图一致的外观。
 
-[![演示：转换并修改五张图，再把其中一张组合、缩放、重新拆开](docs/demo.webp)](docs/demo.mp4)
+[![演示：转换并修改五张图，再把其中一张组合、缩放、重新拆开](docs/demo.webp)](https://range-tr.github.io/ppt-svg-editable/)
 
-<p align="center"><a href="docs/demo.mp4"><b>观看有声版（69 秒，1440p，英文配音，中英字幕）</b></a></p>
+<p align="center"><a href="https://range-tr.github.io/ppt-svg-editable/"><b>观看有声版（69 秒，英文配音，中英字幕，点开就能播放）</b></a></p>
 
 ## 用法一览
 
@@ -40,8 +40,10 @@ PowerPoint 自带“转换为形状”，但转换后常常要花很多时间修
 | 画布不从 0,0 开始的图会整体偏移，画布大小不是整数的图会略微放大，线条还会偏离最多约 0.5 磅 | 位置不变，图片旋转或翻转过也一样 |
 | `±`、`°`、`×` 等符号可能换成别的字体 | 和旁边的文字字体一致 |
 | 一个标签可能被拆成好几个文本框 | 首尾相接的碎片合并成一个文本框 |
+| draw.io、Mermaid 图里的文字变成图片或黑块，有的直接消失 | 用“导入 SVG”打开，文字完整，可以直接修改 |
+| 裁剪掉的内容重新露出来，例如坐标轴以外的曲线、圆形窗口以外的照片 | 仍然按原图裁剪 |
 | 所有内容套在多层组合里 | 每个对象都是独立的，已命名并选中 |
-| 每次都弹出确认窗口，图复杂时还会弹两次 | 自动确认（超过 2000 个形状时仍会询问） |
+| 每次都弹出确认窗口，图复杂时还会弹两次 | 自动确认（超过 6000 个形状时仍会询问） |
 
 ## 安装
 
@@ -68,7 +70,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 
 | 按钮 | 作用 |
 |---|---|
-| **导入 SVG** | 选择 SVG 文件，插入当前页并转换 |
+| **导入 SVG** | 选择 SVG 文件，插入当前页并转换。draw.io、Mermaid 导出的图请用这个按钮 |
 | **转为可编辑** | 转换选中的 SVG。也能修复以前用“转换为形状”转换后文字过大的图 |
 | **组合为 SVG** | 把拆开的图重新组合成一张 SVG 图片。选中图里任意一个对象即可；选中多个对象时，只组合选中的部分 |
 | **选择同类** | 选中本页所有和当前对象同类的内容：文字按字号和颜色匹配，线条和形状按颜色和粗细匹配 |
@@ -76,6 +78,10 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 | **快捷键** | 查看和修改快捷键 |
 
 转换后先点一下空白处，再点要修改的对象。
+
+**数据点很多的图**，例如几千个点的散点图，拆开后超过 1000 个对象时会先询问你：可以把同一种点合并成一个对象，这样不会卡顿，外观不变，还能一次改掉整组点的颜色；也可以仍然逐个拆分。
+
+**draw.io、Mermaid 等软件导出的图**，如果直接拖进幻灯片，PowerPoint 会丢掉一部分文字和颜色。这时点“**转为可编辑**”，插件会提醒你选择原来的 SVG 文件，用它来转换，图的位置和大小不变。
 
 **要移动或缩放整张图**，点一下图里任意一个对象，再点“**组合为 SVG**”。这样缩放时文字和线条粗细会一起变，用 `Ctrl+G` 组合则不会。需要修改时再点“**转为可编辑**”，会按新的大小重新拆开。
 
@@ -100,8 +106,14 @@ Office 是中文界面时按钮显示中文，否则显示英文。
 | `src/Paint.cs` | 渐变、图案、箭头、透明度和画布大小 |
 | `src/Stroke.cs` | 粗细不匀的线条的轮廓 |
 | `src/Outline.cs` | 读取 SVG 的路径和坐标变换 |
+| `src/Plain.cs`、`src/Html.cs` | 把样式表、CSS 变量、网页文字等只有浏览器认识的写法换成普通的写法 |
+| `src/Clip.cs`、`src/Crop.cs` | 裁剪区域，以及图片的显示范围 |
+| `src/Loose.cs` | 转换前去掉嵌套的组，加快转换 |
+| `src/Dots.cs`、`src/Merge.cs` | 合并同一种数据点 |
+| `src/Lost.cs`、`src/Ask.cs` | 判断插入时有没有丢内容，以及询问窗口 |
 | `src/Pose.cs` | 旋转、翻转和裁剪过的图片 |
 | `src/Fixer.cs` | 字号、基线、上下标、字符间距、符号字体、画布裁剪 |
+| `src/Mixed.cs` | 一段文字里部分加粗、倾斜或加下划线 |
 | `src/Arrange.cs` | 取消组合、合并文字、收紧图片、命名、同类匹配 |
 | `src/Combine.cs` | 把拆开的部件重新组合成一张 SVG 图片 |
 | `src/OneUndo.cs` | 让一次撤销直接回到原图 |

@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Xml;
 using Office = Microsoft.Office.Core;
 using PPT = Microsoft.Office.Interop.PowerPoint;
 
@@ -12,6 +13,7 @@ namespace PptSvgEditable
 {
     static class Combine
     {
+        const string Lines = "PPTSVGEDITABLELINE"; // 组合时图的宽度，以及用到的各种线宽
         const string Words = "PPTSVGEDITABLETEXT"; // 组合前每个文本框的原文，再次拆分时照着拼回去
         const string Tag = "PPTSVGEDITABLE"; // 值是“图的编号:序号”，据此找到同一张图的全部部件
 
@@ -84,6 +86,32 @@ namespace PptSvgEditable
             catch (FormatException) { return null; }
         }
 
+        /// <summary>
+        /// 导出再导入后，0.75 磅的线会变成 0.7499 磅。差得虽少，显示时却可能从两个像素变成一个像素，看着细了一圈。
+        /// 按组合时记下的线宽改回准确的数值；整张图缩放过时，线宽也按比例变化。
+        /// </summary>
+        public static void Weigh(List<PPT.Shape> made, string lines, float width)
+        {
+            string[] v = lines.Split(';');
+            float was;
+            if (v.Length < 2 || !float.TryParse(v[0], NumberStyles.Float, CultureInfo.InvariantCulture, out was) || was <= 0) return;
+            List<float> known = new List<float>();
+            for (int i = 1; i < v.Length; i++)
+            {
+                float w;
+                if (float.TryParse(v[i], NumberStyles.Float, CultureInfo.InvariantCulture, out w)) known.Add(w * width / was);
+            }
+            foreach (PPT.Shape s in made)
+            {
+                if (s.Type == Office.MsoShapeType.msoPicture || s.Type == Office.MsoShapeType.msoTextBox || s.Line.Visible != Office.MsoTriState.msoTrue) continue;
+                float now = s.Line.Weight, best = 0;
+                foreach (float w in known) if (Math.Abs(w - now) < Math.Abs(best - now)) best = w;
+                if (best > 0 && best != now && Math.Abs(best - now) < 0.002f + 0.002f * now) s.Line.Weight = best;
+            }
+        }
+
+        public static string Widths(PPT.Shape svg) { return svg.Tags[Lines]; }
+
         static string Collect(PPT.Slide slide, List<PPT.Shape> parts)
         {
             HashSet<int> ids = new HashSet<int>();
@@ -100,14 +128,17 @@ namespace PptSvgEditable
         {
             List<PPT.Shape> parts = Arrange.Flatten(chosen);
             string words = Collect(slide, parts);
+            List<float[]> dots = Points.Read(parts);
             float l = float.MaxValue, t = float.MaxValue, r = float.MinValue, b = float.MinValue;
             foreach (PPT.Shape s in parts)
             {
                 l = Math.Min(l, s.Left); t = Math.Min(t, s.Top);
                 r = Math.Max(r, s.Left + s.Width); b = Math.Max(b, s.Top + s.Height);
             }
-            float k = Factor(parts, Math.Max(r - l, b - t));
+            HashSet<float> lines = new HashSet<float>();
+            float k = Factor(parts, Math.Max(r - l, b - t), lines);
             foreach (PPT.Shape s in parts) Scale(s, l, t, k);
+            List<KeyValuePair<string, float>> gaps = Gaps(slide, parts);
             PPT.Shape whole = parts.Count == 1 ? parts[0] : Arrange.Range(slide, parts).Group();
             string tmp = Path.Combine(Path.GetTempPath(), "PptSvgEditable-" + Guid.NewGuid().ToString("N") + ".svg");
             try
@@ -115,6 +146,7 @@ namespace PptSvgEditable
                 // Export 是隐藏方法，互操作库里没有；6 = SVG
                 ((object)whole).GetType().InvokeMember("Export", System.Reflection.BindingFlags.InvokeMethod, null, whole, new object[] { tmp, 6 });
                 float[] c = Canvas(tmp);
+                if (gaps != null) Space(tmp, gaps);
                 PPT.Shape svg = slide.Shapes.AddPicture(tmp, Office.MsoTriState.msoFalse, Office.MsoTriState.msoTrue, 0, 0, -1, -1);
                 if (!Fixer.IsSvg(svg)) throw new InvalidOperationException(Lang.T("这个版本的 PowerPoint 不能导出 SVG。", "This version of PowerPoint cannot export SVG."));
                 svg.LockAspectRatio = Office.MsoTriState.msoFalse;
@@ -123,6 +155,13 @@ namespace PptSvgEditable
                 svg.LockAspectRatio = Office.MsoTriState.msoTrue;
                 svg.Name = Lang.T("SVG 图 ", "SVG figure ") + svg.Id;
                 if (words.Length > 0) svg.Tags.Add(Words, words);
+                if (lines.Count > 0 && lines.Count <= 200)
+                {
+                    StringBuilder list = new StringBuilder(svg.Width.ToString("R", CultureInfo.InvariantCulture));
+                    foreach (float w in lines) list.Append(';').Append(w.ToString("R", CultureInfo.InvariantCulture));
+                    svg.Tags.Add(Lines, list.ToString());
+                }
+                Points.Write(svg, dots);
                 int z = whole.ZOrderPosition;
                 whole.Delete();
                 while (svg.ZOrderPosition > z)
@@ -138,12 +177,12 @@ namespace PptSvgEditable
 
         // PowerPoint 导出 SVG 时把字号和位置取整到像素，先放大再导出，误差才小到看不出来。
         // 字号最大 4000 磅，线宽最大 1584 磅。带阴影、发光等效果的对象会按放大后的大小生成位图，倍数不能太高。
-        static float Factor(List<PPT.Shape> parts, float size)
+        static float Factor(List<PPT.Shape> parts, float size, HashSet<float> lines)
         {
             float font = 1, line = 1, limit = 100000;
             foreach (PPT.Shape s in parts)
             {
-                if (s.Line.Visible == Office.MsoTriState.msoTrue) line = Math.Max(line, s.Line.Weight);
+                if (s.Line.Visible == Office.MsoTriState.msoTrue) { float w = s.Line.Weight; line = Math.Max(line, w); if (w > 0) lines.Add(w); }
                 if (s.HasTextFrame == Office.MsoTriState.msoTrue && s.TextFrame.HasText == Office.MsoTriState.msoTrue)
                     foreach (Office.TextRange2 r in s.TextFrame2.TextRange.get_Runs(-1, -1)) font = Math.Max(font, r.Font.Size);
                 if (s.Shadow.Visible == Office.MsoTriState.msoTrue || s.Glow.Radius > 0 || s.SoftEdge.Radius > 0
@@ -151,6 +190,59 @@ namespace PptSvgEditable
             }
             float k = Math.Min(Math.Min(4000 / font, 1584 / line), limit / Math.Max(1, size));
             return Math.Max(1, Math.Min(limit > 4000 ? 32 : 8, k));
+        }
+
+        // 每段文字和它的字符间距，按上下层顺序；都没有间距时返回 null
+        static List<KeyValuePair<string, float>> Gaps(PPT.Slide slide, List<PPT.Shape> parts)
+        {
+            bool any = false;
+            HashSet<int> ids = new HashSet<int>();
+            foreach (PPT.Shape s in parts)
+            {
+                ids.Add(s.Id);
+                if (!any && s.HasTextFrame == Office.MsoTriState.msoTrue && s.TextFrame.HasText == Office.MsoTriState.msoTrue) any = Fixer.HasSpacing(s);
+            }
+            if (!any) return null;
+            List<KeyValuePair<string, float>> r = new List<KeyValuePair<string, float>>();
+            Gaps(slide.Shapes, ids, r);
+            return r;
+        }
+
+        static void Gaps(System.Collections.IEnumerable shapes, HashSet<int> ids, List<KeyValuePair<string, float>> r)
+        {
+            foreach (PPT.Shape s in shapes)
+            {
+                if (ids != null && !ids.Contains(s.Id)) continue;
+                if (s.Type == Office.MsoShapeType.msoGroup) { Gaps(s.GroupItems, null, r); continue; }
+                if (s.HasTextFrame != Office.MsoTriState.msoTrue || s.TextFrame.HasText != Office.MsoTriState.msoTrue) continue;
+                foreach (Office.TextRange2 t in s.TextFrame2.TextRange.get_Runs(-1, -1)) r.Add(new KeyValuePair<string, float>(Regex.Replace(t.Text, "\\s", ""), t.Font.Spacing));
+            }
+        }
+
+        // PowerPoint 导出时会丢掉字符间距，按原文逐段补上。有一处对不上就不再往下补。
+        static void Space(string file, List<KeyValuePair<string, float>> gaps)
+        {
+            XmlDocument doc = new XmlDocument { PreserveWhitespace = true, XmlResolver = null };
+            doc.LoadXml(File.ReadAllText(file, Encoding.UTF8));
+            int run = 0, at = 0;
+            foreach (XmlNode n in doc.SelectNodes("//*[local-name()='text']//text()"))
+            {
+                string s = Regex.Replace(n.Value, "\\s", "");
+                if (s.Length == 0) continue;
+                while (run < gaps.Count && at >= gaps[run].Key.Length) { run++; at = 0; }
+                if (run >= gaps.Count) break;
+                float gap = gaps[run].Value;
+                bool same = true;
+                foreach (char x in s)
+                {
+                    while (run < gaps.Count && at >= gaps[run].Key.Length) { run++; at = 0; }
+                    if (run >= gaps.Count || gaps[run].Key[at] != x) { same = false; break; }
+                    at++;
+                }
+                if (!same) break;
+                if (Math.Abs(gap) > 0.01f) ((XmlElement)n.ParentNode).SetAttribute("letter-spacing", (gap / 0.75f).ToString("0.###", CultureInfo.InvariantCulture));
+            }
+            File.WriteAllText(file, doc.OuterXml, new UTF8Encoding(false));
         }
 
         // 画布在页面上的位置和大小（磅）。导出的文件以像素为单位，1 像素 = 0.75 磅。
