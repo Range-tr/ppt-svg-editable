@@ -6,7 +6,7 @@
 <img alt="平台：Windows" src="https://img.shields.io/badge/平台-Windows-2B4690?style=flat-square">
 </p>
 
-<p align="center"><a href="README.md">English</a> · <b>简体中文</b><br><br><a href="#安装">安装</a> · <a href="#使用">使用</a> · <a href="docs/demo.mp4">观看视频</a> · <a href="#限制">限制</a> · <a href="CONTRIBUTING.md">参与改进</a></p>
+<p align="center"><a href="README.md">English</a> · <b>简体中文</b><br><br><a href="#安装">安装</a> · <a href="#使用">使用</a> · <a href="docs/demo.mp4">观看视频</a> · <a href="#反馈问题">反馈问题</a> · <a href="CONTRIBUTING.md">参与改进</a></p>
 
 PPT SVG Editable 是一个 PowerPoint 插件，适合用 Origin 绘图软件、Matplotlib、Illustrator 或 Inkscape 作图，再放进幻灯片修改的人。它把 SVG 图片变成一个个独立的文字、线条和形状，并保持和原图一致的外观。
 
@@ -41,7 +41,7 @@ PowerPoint 自带“转换为形状”，但转换后常常要花很多时间修
 
 ## 安装
 
-需要 Windows 和桌面版 PowerPoint 2019 或更新的版本，64 位、32 位均可，不需要管理员权限。[各版本的测试情况见这里](#版本支持)。
+需要 Windows 和桌面版 PowerPoint 2019 或更新的版本，64 位、32 位均可，不需要管理员权限。
 
 1. 下载本仓库（**Code → Download ZIP**），解压整个文件夹。
 2. 保存并关闭 PowerPoint。
@@ -86,34 +86,6 @@ Office 是中文界面时按钮显示中文，否则显示英文。
 
 可以用 [`examples`](examples) 里的文件试一试。有 Origin 导出的图、公有领域的插图，也有数据虚构的科研图和流程图，[来源和许可见这里](examples/README.md)。
 
-## 版本支持
-
-| PowerPoint | 情况 |
-|---|---|
-| Microsoft 365，64 位，中文界面 | 全部示例图测试通过 |
-| Microsoft 365，64 位，英文按钮 | 测试通过，但没有在英文版 Office 上测过 |
-| 32 位 | 安装脚本已支持。插件在 32 位进程里正确转换了全部示例图，还没有在真正的 32 位 PowerPoint 里运行过。[加载测试](.github/workflows/load-test.yml)还会在全新的英文版 Windows Server 2025 上检查 64 位和 32 位的安装与加载，这项测试不使用 Office |
-| 2021、2024 零售版，64 位 | 很可能可用：2026 年 12 月用微软安装程序装到的主版本号（16.0.20625）和上面测试过的 Microsoft 365 相同。转换功能本身需要已激活的 Office，尚未测试 |
-| 2019 零售版，64 位 | 应当可用，尚未测试。微软列出的最后一次更新是 2025 年 10 月的 2508 版 |
-| 2019、LTSC 2021、LTSC 2024 批量授权版 | 应当可用，尚未测试。它们一直停留在较旧的 1808、2108、2408 版 |
-| 2016 及更早 | 不支持：没有 SVG 的“转换为形状” |
-| Mac、网页版、WPS | 不支持：Mac 和网页版不能运行这类插件，WPS 没有测试过 |
-
-欢迎帮忙补全这张表：安装插件，关闭 PowerPoint，运行 `powershell -ExecutionPolicy Bypass -File .\tests\selftest.ps1`，再把 `tests\report.txt` 贴到 [Issue](../../issues/new/choose) 里。报告不含用户名和文件路径。
-
-## 限制
-
-- SVG 里嵌入的位图仍是图片，可以移动和裁剪，但不能修改里面的内容。
-- 导出前已经转成轮廓的文字仍是形状，不能当文字修改。
-- 滤镜（例如模糊和阴影）、蒙版和复杂裁剪取决于 PowerPoint 自带的转换功能，可能和原图不同。
-- 渐变会变成最多 10 种颜色的 PowerPoint 渐变，特别复杂的会简化；椭圆形渐变会画成圆形；图案会变成图片填充；文字上的渐变采用 PowerPoint 自己的画法。
-- PowerPoint 的一条线只能有一种粗细。横竖缩放比例不同的线条（例如 `coffee-cup.svg` 里的螺旋线）会变成填充的形状，改颜色时请用“形状填充”，不是“形状轮廓”。
-- 图片裁剪过的，转换后被裁掉的部分会重新出现；镜像过的，文字仍保持正常方向；只朝一个方向拉伸过的，里面带旋转的形状可能和原图不同。
-- 转换后，线条在屏幕上可能看起来略粗或略细。PowerPoint 画形状时会把线宽凑成整数个屏幕像素，画 SVG 图片时则不会。保存的线宽是一样的，放大查看或用更高分辨率导出时，差别会变小。
-- 组合时由 PowerPoint 自带的 SVG 导出功能重新生成图片。示例图里，位置和原图相差约 0.2 磅以内。细线上的箭头可能略微变小。图表、表格、占位符和媒体不能组合。同一页上复制过的图，请框选要组合的那一份。
-- 转换在 PowerPoint 的撤销记录里仍是两步，插件会自动补上第二步，所以过大的文字可能一闪而过。关闭演示文稿后不再有效。
-- 带字符间距，或者碎片之间有明显空隙的文字不会合并。
-
 ## 编译
 
 运行 `build.ps1`，会把 `src` 编译成 `dist\PptSvgEditable.dll`。它使用 Windows 自带的 C# 编译器和桌面版 Office 自带的互操作库，不需要另外下载。
@@ -137,11 +109,11 @@ Office 是中文界面时按钮显示中文，否则显示英文。
 
 ## 反馈问题
 
-请[新建 Issue](../../issues/new/choose)，附上 SVG 文件、转换结果的截图和 PowerPoint 版本号。提交前请去掉未发表或私密的数据，最好用一个能重现问题的小文件。
+无法保证所有 SVG 图在转换后都和原图 100% 一致。如果出现较大差异，请在项目主页[提交 Issue](../../issues/new/choose)，附上 SVG 文件、转换结果的截图和 PowerPoint 版本号。提交前请去掉未发表或私密的数据，最好用一个能重现问题的小文件。
 
 ## 致谢
 
-视频剪掉了转换时的等待，鼠标和镜头缩放是后期加上的。配音由开源语音模型 [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) 生成，配乐为本项目合成。示例插图的作者见 [`examples`](examples/README.md)。
+视频配音由开源语音模型 [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) 生成，配乐为本项目合成。示例插图的作者见 [`examples`](examples/README.md)。
 
 代码在 Claude（Anthropic）协助下编写。本项目与微软、OriginLab、Adobe 没有关联。Origin 是 OriginLab 公司的绘图软件，名称和图标归该公司所有，视频里出现只是为了说明图的来源。
 
