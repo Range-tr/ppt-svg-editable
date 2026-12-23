@@ -4,11 +4,7 @@
 # -Ask is used by Install.cmd: it waits for PowerPoint to be closed. / Install.cmd 使用 -Ask：等待用户关闭 PowerPoint。
 param([switch]$AllUsers,[switch]$Ask)
 $ErrorActionPreference='Stop'
-while(Get-Process POWERPNT -ErrorAction SilentlyContinue | Where-Object { -not $_.HasExited }){
-  if(-not $Ask){ Write-Host 'Save your work, close PowerPoint, then run this again. / 请先保存并关闭 PowerPoint，再重新运行。' -ForegroundColor Yellow; exit 1 }
-  Write-Host 'PowerPoint is open. Save your work and close it. / PowerPoint 正在运行，请先保存并关闭。' -ForegroundColor Yellow
-  [void](Read-Host 'Then press Enter / 关闭后按回车继续')
-}
+if(-not (& "$PSScriptRoot\tools\wait-powerpoint.ps1" -Ask:$Ask)){ exit 1 }
 $me=[Security.Principal.WindowsIdentity]::GetCurrent()
 $admin=(New-Object Security.Principal.WindowsPrincipal $me).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 # 关闭了 UAC，或使用内置 Administrator 账号时，所有程序都以管理员权限运行，.NET 会忽略只为当前用户注册的插件，只能为所有用户安装。

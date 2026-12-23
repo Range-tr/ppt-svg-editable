@@ -4,7 +4,7 @@ name: Load test
 on:
   workflow_dispatch:
   push:
-    paths: ['.github/workflows/load-test.yml', 'tests/loadtest.ps1', 'dist/**', '*.cmd', 'install.ps1', 'uninstall.ps1']
+    paths: ['.github/workflows/load-test.yml', 'tests/loadtest.ps1', 'dist/**', '*.cmd', 'tools/**', 'install.ps1', 'uninstall.ps1']
 permissions:
   contents: read
 jobs:

@@ -4,7 +4,7 @@
 # 请先安装插件并关闭 PowerPoint，再运行。报告不含用户名和文件路径。
 param($App)  # optional: a PowerPoint that is already running / 可选：已经打开的 PowerPoint
 $ErrorActionPreference='Stop'
-if(-not $App -and (Get-Process POWERPNT -ErrorAction SilentlyContinue | Where-Object { -not $_.HasExited })){ Write-Host 'Close PowerPoint first. / 请先关闭 PowerPoint。' -ForegroundColor Yellow; exit 1 }
+if(-not $App -and -not (& "$PSScriptRoot\..\tools\wait-powerpoint.ps1")){ exit 1 }
 Add-Type -AssemblyName System.Drawing
 $cs='using System;using System.Drawing;using System.Drawing.Imaging;using System.Runtime.InteropServices;public static class Compare{static byte[] Read(string f,out int n){using(var b=new Bitmap(f)){var d=b.LockBits(new Rectangle(0,0,b.Width,b.Height),ImageLockMode.ReadOnly,PixelFormat.Format24bppRgb);var a=new byte[d.Stride*b.Height];Marshal.Copy(d.Scan0,a,0,a.Length);b.UnlockBits(d);n=a.Length;return a;}}public static double Diff(string p,string q){int n,m;var a=Read(p,out n);var b=Read(q,out m);if(n!=m)return 999;double s=0;for(int i=0;i<n;i++)s+=Math.Abs(a[i]-b[i]);return s/n;}}'
 Add-Type -TypeDefinition $cs -ReferencedAssemblies System.Drawing

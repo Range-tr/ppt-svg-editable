@@ -1,6 +1,7 @@
 @echo off
 title PPT SVG Editable
 if not exist "%~dp0uninstall.ps1" goto unzip
+if not exist "%~dp0tools\wait-powerpoint.ps1" goto unzip
 "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "%~dp0uninstall.ps1" -Ask
 set result=%errorlevel%
 echo.

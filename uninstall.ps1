@@ -1,10 +1,6 @@
 ﻿# 卸载 PPT SVG Editable，只删除 install.ps1 创建的内容。/ Removes only what install.ps1 created.
 param([switch]$Ask) # used by Uninstall.cmd / 供 Uninstall.cmd 使用
-while(Get-Process POWERPNT -ErrorAction SilentlyContinue | Where-Object { -not $_.HasExited }){
-  if(-not $Ask){ Write-Host 'Save your work, close PowerPoint, then run this again. / 请先保存并关闭 PowerPoint，再重新运行。' -ForegroundColor Yellow; exit 1 }
-  Write-Host 'PowerPoint is open. Save your work and close it. / PowerPoint 正在运行，请先保存并关闭。' -ForegroundColor Yellow
-  [void](Read-Host 'Then press Enter / 关闭后按回车继续')
-}
+if(-not (& "$PSScriptRoot\tools\wait-powerpoint.ps1" -Ask:$Ask)){ exit 1 }
 $admin=([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 $addin='Software\Microsoft\Office\PowerPoint\Addins\PptSvgEditable.Connect'
 foreach($hive in 'CurrentUser','LocalMachine'){
