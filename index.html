@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PPT SVG Editable</title>
+<meta name="description" content="在 PowerPoint 里直接编辑 SVG 图的每一部分。Edit every part of an SVG figure in PowerPoint.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<style>
+:root{--bg:#f7f8fa;--ink:#1b2230;--soft:#5a6475;--line:#dfe3ea;--key:#c8401f}
+@media(prefers-color-scheme:dark){:root{--bg:#12151b;--ink:#eceff4;--soft:#9aa5b5;--line:#2a303b;--key:#ff8a66}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+main{width:min(1280px,100%);margin:auto;padding:clamp(16px,3vw,36px)}
+header{display:flex;align-items:center;gap:14px;margin-bottom:18px;flex-wrap:wrap}
+header img{width:44px;height:44px}
+h1{font-size:22px;line-height:1.3;margin:0;font-weight:650}
+header p{margin:0;color:var(--soft);font-size:15px}
+nav{margin-left:auto;display:flex;gap:20px}
+a{color:var(--key);text-decoration:none;font-weight:600}
+a:hover,a:focus-visible{text-decoration:underline}
+video{display:block;width:100%;aspect-ratio:16/9;background:#000;border:1px solid var(--line);border-radius:10px}
+.note{color:var(--soft);font-size:14px;margin:12px 0 0}
+</style>
+</head>
+<body>
+<main>
+<header>
+<img src="logo.svg" alt="">
+<div><h1>PPT SVG Editable</h1><p data-zh="在 PowerPoint 里直接编辑 SVG 图的每一部分" data-en="Edit every part of an SVG figure in PowerPoint"></p></div>
+<nav><a href="https://github.com/Range-tr/ppt-svg-editable" data-zh="项目主页" data-en="Project page"></a><a href="https://github.com/Range-tr/ppt-svg-editable#安装" data-zh="安装" data-en="Install" data-en-href="https://github.com/Range-tr/ppt-svg-editable/blob/main/README.en.md#install"></a></nav>
+</header>
+<video src="demo.mp4" poster="poster.jpg" controls playsinline preload="metadata"></video>
+<p class="note" data-zh="85 秒，英文配音，中英字幕。" data-en="85 seconds, English narration, English and Chinese captions."></p>
+</main>
+<script>
+// 默认中文；从英文说明点进来（?lang=en），或浏览器不是中文时显示英文
+const q=new URLSearchParams(location.search).get('lang'),en=q?q==='en':!/^zh/i.test(navigator.language);
+document.documentElement.lang=en?'en':'zh-CN';
+for(const e of document.querySelectorAll('[data-zh]')){e.textContent=en?e.dataset.en:e.dataset.zh;if(en&&e.dataset.enHref)e.href=e.dataset.enHref}
+// 点进来就是要看视频：能自动播放就直接开始，浏览器不允许时等用户点播放
+document.querySelector('video').play().catch(()=>{});
+</script>
+</body>
+</html>
