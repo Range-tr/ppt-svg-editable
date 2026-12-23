@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/images/banner-en.png" alt="PPT SVG Editable: turn SVG figures into text, lines and shapes you can edit right on the slide" width="100%"></p>
 
 <p align="center">
-<a href="LICENSE.md"><img alt="License: PolyForm Noncommercial" src="https://img.shields.io/badge/license-Noncommercial-12A594?style=flat-square"></a>
+<a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache_2.0-12A594?style=flat-square"></a>
 <img alt="PowerPoint: 2019 or later" src="https://img.shields.io/badge/PowerPoint-2019_or_later-F4603E?style=flat-square">
 <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-2B4690?style=flat-square">
 </p>
@@ -127,9 +127,13 @@ The code was written with the help of Claude (Anthropic). This project is not af
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE.md). You may use, change and share this add-in for free for any noncommercial purpose, as long as you pass on the license and its copyright notice.
+Copyright 2026 ppt-svg-editable contributors
 
-- **Allowed:** personal study and hobby projects, and use by schools, universities, public research organizations, charities and government institutions.
-- **Not allowed:** selling it, building it into a paid product or service, or using it for commercial work.
+This project is open source under the [Apache License 2.0](LICENSE).
 
-The source code is public, but because commercial use is not allowed this is not an "open source" license in the usual sense. Artwork by other people in [`examples`](examples/README.md) keeps its own license. This summary is only a guide; the license text decides.
+- You may use, change and share it for free, including in commercial and closed source products.
+- When you pass on this add-in or a changed version of it, include the license and the existing copyright notices, and mark the files you changed.
+- Figures you edit with the add-in stay yours. The license does not apply to them.
+- It comes without any warranty.
+
+Artwork by other people in [`examples`](examples/README.md) keeps its own license. This summary is only a guide; the license text decides.

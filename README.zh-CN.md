@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/images/banner-zh.png" alt="PPT SVG Editable：把 SVG 图片变成可以直接在幻灯片里修改的文字、线条和形状" width="100%"></p>
 
 <p align="center">
-<a href="LICENSE.md"><img alt="许可证：PolyForm Noncommercial" src="https://img.shields.io/badge/许可证-禁止商用-12A594?style=flat-square"></a>
+<a href="LICENSE"><img alt="许可证：Apache 2.0" src="https://img.shields.io/badge/许可证-Apache_2.0-12A594?style=flat-square"></a>
 <img alt="PowerPoint：2019 及以上" src="https://img.shields.io/badge/PowerPoint-2019_及以上-F4603E?style=flat-square">
 <img alt="平台：Windows" src="https://img.shields.io/badge/平台-Windows-2B4690?style=flat-square">
 </p>
@@ -127,9 +127,13 @@ Office 是中文界面时按钮显示中文，否则显示英文。
 
 ## 许可证
 
-[PolyForm Noncommercial 1.0.0](LICENSE.md)。任何非商业用途都可以免费使用、修改和分享本插件，转发时要附上许可证和其中的版权声明。
+Copyright 2026 ppt-svg-editable contributors
 
-- **允许**：个人学习和业余项目，以及学校、公立科研机构、慈善组织和政府机构使用。
-- **不允许**：出售、放进收费的产品或服务，或用于商业工作。
+本项目以 [Apache License 2.0](LICENSE) 开源。
 
-源代码是公开的，但因为禁止商用，它不属于通常意义上的“开源”许可。[`examples`](examples/README.md) 里他人创作的插图仍按各自的许可使用。以上只是概括，以许可证英文原文为准。
+- 可以免费使用、修改和分享，也可以用于商业和闭源产品。
+- 分发本插件或修改版时，要附上许可证，保留原有的版权声明，并注明改动过的文件。
+- 用插件编辑的图仍归你自己，不受这个许可证约束。
+- 本插件不附带任何担保。
+
+[`examples`](examples/README.md) 里他人创作的插图仍按各自的许可使用。以上只是概括，以许可证英文原文为准。
