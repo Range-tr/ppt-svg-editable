@@ -115,6 +115,10 @@ Office 是中文界面时按钮显示中文，否则显示英文。
 
 无法保证所有 SVG 图在转换后都和原图 100% 一致。如果出现较大差异，请在项目主页[提交 Issue](../../issues/new/choose)，附上 SVG 文件、转换结果的截图和 PowerPoint 版本号。提交前请去掉未发表或私密的数据，最好用一个能重现问题的小文件。
 
+## 社区
+
+- [LINUX DO](https://linux.do)：本项目认可并感谢 LINUX DO 社区，欢迎佬友们试用和反馈。
+
 ## 致谢
 
 视频配音由开源语音模型 [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) 生成，配乐为本项目合成。示例插图的作者见 [`examples`](examples/README.md)。

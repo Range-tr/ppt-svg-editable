@@ -115,6 +115,10 @@ Try it with the files in [`examples`](examples). They include a figure exported 
 
 Not every SVG can be guaranteed to look 100% like the original after converting. If you see a large difference, please [open an issue](../../issues/new/choose) on the project page and attach the SVG, a screenshot of the result and your PowerPoint version. Remove unpublished or private data first; a small file that shows the same problem is ideal.
 
+## Community
+
+- [LINUX DO](https://linux.do): this project recognizes and thanks the LINUX DO community. Trying it out and sending feedback is welcome.
+
 ## Credits
 
 The voice in the video was generated with the open source [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) model, and the music was synthesized for this project. Example artwork is credited in [`examples`](examples/README.md).
