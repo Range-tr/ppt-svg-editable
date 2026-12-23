@@ -10,7 +10,7 @@ namespace PptSvgEditable
 {
     sealed class OneUndo : IDisposable
     {
-        sealed class Step { public int Slide, Svg, Raw; public string Name; public bool Converted = true; }
+        sealed class Step { public int Slide, Svg, Raw, Tries; public string Copy, Name; public bool Converted = true; }
 
         readonly PPT.Application app;
         readonly Func<bool> busy;
@@ -18,6 +18,10 @@ namespace PptSvgEditable
         readonly Timer timer = new Timer();
         readonly List<int[]> watch = new List<int[]>(); // 未转换的 SVG 的位置和编号；恢复时对象数量可能不变，但这个位置会换成别的对象
         int count = -1, slideId = -1;
+        bool stepping;
+
+        /// <summary>正在补走一步撤销或恢复。这时 PowerPoint 还没有做完，不能再给它别的命令。</summary>
+        public bool Stepping { get { return stepping; } }
 
         public OneUndo(PPT.Application app, Func<bool> busy)
         {
@@ -25,12 +29,12 @@ namespace PptSvgEditable
             timer.Interval = 60; timer.Tick += Tick;
         }
 
-        /// <summary>记下一次转换：svg 是原图编号，其余是刚拆开、还没修正时那个对象的编号和名称。</summary>
-        public void Add(int slide, int svg, int raw, string name)
+        /// <summary>记下一次转换：svg 是原图编号，copy 是用来转换的副本的名称（没有副本时为空），其余是刚拆开、还没修正时那个对象的编号和名称。</summary>
+        public void Add(int slide, int svg, string copy, int raw, string name)
         {
-            if (raw == svg) return;
+            if (raw == svg && copy == null) return;
             steps.RemoveAll(delegate(Step x) { return x.Slide == slide && (x.Svg == svg || x.Raw == raw); }); // 编号会重复使用，旧记录已经失效
-            Step s = new Step(); s.Slide = slide; s.Svg = svg; s.Raw = raw; s.Name = name;
+            Step s = new Step(); s.Slide = slide; s.Svg = svg; s.Copy = copy; s.Raw = raw; s.Name = name;
             steps.Add(s);
             if (steps.Count > 50) steps.RemoveAt(0);
             count = -1; timer.Start();
@@ -38,7 +42,7 @@ namespace PptSvgEditable
 
         void Tick(object sender, EventArgs e)
         {
-            if (busy()) return;
+            if (stepping || busy()) return;
             try
             {
                 if (app.Windows.Count == 0) return;
@@ -53,20 +57,23 @@ namespace PptSvgEditable
                 {
                     if (t.Slide != id) continue;
                     int at = 0;
-                    bool back = false;
+                    bool back = false, half = false;
                     PPT.Shape middle = null;
                     foreach (PPT.Shape x in s.Shapes)
                     {
                         int i = x.Id; at++;
-                        if (i == t.Svg && Fixer.IsSvg(x)) { back = true; break; }
+                        if (i == t.Svg && Fixer.IsSvg(x)) { back = true; watch.Add(new int[] { at, t.Svg }); }
+                        else if (t.Copy != null && Fixer.IsSvg(x) && x.Name == t.Copy) half = true; // 副本已经放上去，但还没有拆开
                         if (i == t.Raw) middle = x;
                     }
-                    if (back) { t.Converted = false; watch.Add(new int[] { at, t.Svg }); continue; }
+                    if (middle != null && (middle.Name != t.Name || Combine.Marked(middle))) middle = null;
+                    if (middle == null && !half) { t.Converted = !back; t.Tries = 0; continue; } // 停在原图或者最终结果
                     // 编号可能被用户新画的图形重用，所以名称也要一致。部件数这时读出来不准，不能用来比较
-                    if (middle == null || middle.Name != t.Name || Combine.Marked(middle)) continue;
-                    bool undo = t.Converted;
-                    t.Converted = !undo; count = -1;
-                    app.CommandBars.ExecuteMso(undo ? "Undo" : "RedoOrRepeat");
+                    if (++t.Tries > 3) continue; // 中间最多两步，再多说明撤销没有起作用
+                    count = -1;
+                    stepping = true;
+                    try { app.CommandBars.ExecuteMso(t.Converted ? "Undo" : "RedoOrRepeat"); }
+                    finally { stepping = false; }
                     return;
                 }
             }

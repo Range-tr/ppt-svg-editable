@@ -10,7 +10,7 @@ $cs='using System;using System.Drawing;using System.Drawing.Imaging;using System
 Add-Type -TypeDefinition $cs -ReferencedAssemblies System.Drawing
 # file, objects expected in Microsoft 365, largest accepted mean pixel difference (0-255)
 function Tool($name,$kind='GetProperty'){ [System.__ComObject].InvokeMember($name,$kind,$null,$tool,$null) } # late binding: the add-in has no type library
-$cases=@(@('origin-iv-curve',34),@('coffee-cup',17),@('coffee-shop',72),@('animal-cell',427),@('biology-figure',284),@('flowchart',128))
+$cases=@(@('origin-iv-curve',34),@('coffee-cup',17),@('coffee-shop',72),@('animal-cell',430),@('biology-figure',284),@('flowchart',128),@('..\tests\fills',30)) # fills: gradients, patterns, arrows, opacity / 渐变、图案、箭头、透明度
 $limit=9
 $tmp=Join-Path ([IO.Path]::GetTempPath()) ('pse-'+[Guid]::NewGuid().ToString('N')); [void](New-Item -ItemType Directory $tmp)
 $out=New-Object Collections.ArrayList; function Say($x){ [void]$out.Add($x); Write-Host $x }
@@ -27,6 +27,11 @@ try{
     while($busy -and $w.Elapsed.TotalSeconds -lt 60){ Start-Sleep -m 200; try{ $busy=Tool Busy }catch{} }
     if($busy){ throw 'timeout' }; $w.Elapsed.TotalSeconds
   }
+  # after Undo or Redo the add-in takes a second step by itself: wait until the slide has stayed in the expected state / 撤销或恢复后插件会自动再走一步，等状态稳定
+  function Wait-State($test){
+    $good=0; for($j=0;$j -lt 60 -and $good -lt 3;$j++){ Start-Sleep -m 150; try{ if(-not (Tool Busy) -and (& $test)){ $good++ }else{ $good=0 } }catch{ $good=0 } }
+    $good -ge 3
+  }
   $pres=$app.Presentations.Add(-1); $i=0
   foreach($c in $cases){ $i++
     try{
@@ -38,13 +43,13 @@ try{
       $n=$s.Shapes.Count; $s.Export("$tmp\b$i.png",'PNG',1280,720); $d=[Compare]::Diff("$tmp\a$i.png","$tmp\b$i.png")
       $ok=$n -gt 1 -and $d -le $limit
       # one Undo must bring back the picture / 撤销一次应当回到原图
-      $app.CommandBars.ExecuteMso('Undo'); for($j=0;$j -lt 20 -and $s.Shapes(1).Type -ne 28;$j++){ Start-Sleep -m 200 }; $undo=$s.Shapes.Count -eq 1 -and $s.Shapes(1).Type -eq 28
-      $app.CommandBars.ExecuteMso('RedoOrRepeat'); for($j=0;$j -lt 20 -and $s.Shapes.Count -ne $n;$j++){ Start-Sleep -m 200 }; $undo=$undo -and $s.Shapes.Count -eq $n
+      $app.CommandBars.ExecuteMso('Undo'); $undo=Wait-State { $s.Shapes.Count -eq 1 -and $s.Shapes(1).Type -eq 28 }
+      $app.CommandBars.ExecuteMso('RedoOrRepeat'); $undo=(Wait-State { $s.Shapes.Count -eq $n }) -and $undo
       # combine to SVG, then split again / 组合为 SVG，再拆开
       $s.Shapes(1).Select(); [void](Tool CombineSelection InvokeMethod); $svg=$s.Shapes.Count -eq 1 -and $s.Shapes(1).Type -eq 28
       $s.Export("$tmp\c$i.png",'PNG',1280,720); $d2=[Compare]::Diff("$tmp\b$i.png","$tmp\c$i.png"); [void](Convert-Svg $s.Shapes(1)); $n2=$s.Shapes.Count
       $ok=$ok -and $undo -and $svg -and $d2 -le $limit -and $n2 -ge $n*.95; if(-not $ok){$fail++}
-      Say ("{0}  {1,-16} objects {2,3} (reference {3,3})  difference {4:0.00}  {5:0.0} s  undo {6}  combined {7} {8:0.00}  split again {9}" -f $(if($ok){'PASS'}else{'FAIL'}),$c[0],$n,$c[1],$d,$sec,$undo,$svg,$d2,$n2)
+      Say ("{0}  {1,-16} objects {2,3} (reference {3,3})  difference {4:0.00}  {5:0.0} s  undo {6}  combined {7} {8:0.00}  split again {9}" -f $(if($ok){'PASS'}else{'FAIL'}),(Split-Path $c[0] -Leaf),$n,$c[1],$d,$sec,$undo,$svg,$d2,$n2)
     }catch{ $fail++; Say "FAIL  $($c[0])  $($_.Exception.GetType().Name) 0x$('{0:X8}' -f $_.Exception.HResult)" }
   }
   $pres.Saved=-1; $pres.Close()
