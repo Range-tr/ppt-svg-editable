@@ -1,139 +1,139 @@
-<p align="center"><img src="docs/images/banner-en.png" alt="PPT SVG Editable: turn SVG figures into text, lines and shapes you can edit right on the slide" width="100%"></p>
+<p align="center"><img src="docs/images/banner-zh.png" alt="PPT SVG Editable：把 SVG 图片变成可以直接在幻灯片里修改的文字、线条和形状" width="100%"></p>
 
 <p align="center">
-<a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache_2.0-12A594?style=flat-square"></a>
-<img alt="PowerPoint: 2019 or later" src="https://img.shields.io/badge/PowerPoint-2019_or_later-F4603E?style=flat-square">
-<img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-2B4690?style=flat-square">
+<a href="LICENSE"><img alt="许可证：Apache 2.0" src="https://img.shields.io/badge/许可证-Apache_2.0-12A594?style=flat-square"></a>
+<img alt="PowerPoint：2019 及以上" src="https://img.shields.io/badge/PowerPoint-2019_及以上-F4603E?style=flat-square">
+<img alt="平台：Windows" src="https://img.shields.io/badge/平台-Windows-2B4690?style=flat-square">
 </p>
 
-<p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a><br><br><a href="#install">Install</a> · <a href="#use">Use</a> · <a href="docs/demo.mp4">Watch the video</a> · <a href="#reporting-a-problem">Report a problem</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
+<p align="center"><b>简体中文</b> · <a href="README.en.md">English</a><br><br><a href="#安装">安装</a> · <a href="#使用">使用</a> · <a href="docs/demo.mp4">观看视频</a> · <a href="#反馈问题">反馈问题</a> · <a href="CONTRIBUTING.md">参与改进</a></p>
 
-PPT SVG Editable is a PowerPoint add-in that lets you edit SVG figures right on the slide. It works with figures exported from programs such as OriginLab Origin, Matplotlib, Illustrator and Inkscape, and with SVG files downloaded from the web. It turns an SVG picture into separate text, lines and shapes, and keeps it looking like the original.
+PPT SVG Editable 是一个 PowerPoint 插件，让你直接在幻灯片里修改 SVG 图。无论是 Origin 绘图软件、Matplotlib、Illustrator、Inkscape 等软件导出的图，还是从网上下载的 SVG 素材，都可以使用。它把 SVG 图片变成一个个独立的文字、线条和形状，并保持和原图一致的外观。
 
-[![Demo: five figures being converted and edited, and one combined, scaled and split again](docs/demo.webp)](docs/demo.mp4)
+[![演示：转换并修改五张图，再把其中一张组合、缩放、重新拆开](docs/demo.webp)](docs/demo.mp4)
 
-<p align="center"><a href="docs/demo.mp4"><b>Watch with sound (69 s, 1440p)</b></a></p>
+<p align="center"><a href="docs/demo.mp4"><b>观看有声版（69 秒，1440p，英文配音，中英字幕）</b></a></p>
 
-## How it works
+## 用法一览
 
-![1. Make Editable. 2. Select Similar. 3. Edit as usual. 4. Combine to SVG.](docs/images/workflow-en.png)
+![1. 转为可编辑；2. 选择同类；3. 照常编辑；4. 组合为 SVG](docs/images/workflow-zh.png)
 
-One picture becomes many separate parts. This cell turns into 430 objects, and you can select, move and edit each one on its own. Labels stay text, so you can retype them.
+一张图片会拆成很多独立的部件。例如这张细胞图，转换后有 430 个对象，每一个都可以单独选中、移动和修改，标签仍是文字，可以直接改写。
 
-![The same cell before converting, selected as one picture, and after converting, with all 430 objects selected](docs/images/parts-en.png)
+![同一张细胞图：转换前是选中的一张图片，转换后是全部选中的 430 个对象](docs/images/parts-zh.png)
 
-Everything happens on your computer. The add-in makes no network connections, and the original SVG file is never changed.
+全部操作都在你的电脑上完成。插件不联网，也不会改动原来的 SVG 文件。
 
-## Why not the built-in conversion?
+## 和自带转换有什么不同
 
-PowerPoint can already convert an SVG with *Convert to Shape*, but the result often needs a lot of repair. This add-in runs that same conversion and then corrects what goes wrong. Figures exported from Origin show the biggest difference: the built-in conversion enlarges the text several times and piles it up.
+PowerPoint 自带“转换为形状”，但转换后常常要花很多时间修补。本插件调用的是同一个转换功能，再把其中的错误改正过来。Origin 导出的图差别最大：自带转换会把文字放大好几倍，堆在一起。
 
-![Three figures, each shown as the original, after the built-in conversion and with this add-in](docs/images/comparison-en.png)
+![三张图的对比：原图、自带转换、本插件](docs/images/comparison-zh.png)
 
-| After the built-in conversion | With this add-in |
+| PPT 自带转换之后 | 使用本插件 |
 |---|---|
-| Text can be clearly too small, or several times too large | Font sizes match the original |
-| Some superscripts and subscripts are swapped | They point the right way |
-| Round gradients turn into one flat color, and other gradients are stretched to the wrong place | Colors, direction and position match, and they stay editable PowerPoint gradients |
-| Pattern fills and arrowheads disappear, and the transparency of a group is lost | They are kept |
-| A line that is thick in one direction and thin in the other becomes the same width everywhere | It keeps its shape |
-| The figure shifts when the canvas does not start at 0,0, is slightly enlarged when its size is not a whole number, and lines drift by up to about 0.5 pt | Everything stays in place, also when the picture is rotated or flipped |
-| `±`, `°`, `×` and similar characters may switch to another font | They keep the font of the surrounding text |
-| One label may be split into several boxes | Adjoining pieces become one text box |
-| Everything sits inside nested groups | Every object is separate, named and selected |
-| A confirmation box appears each time, and a second one for complex figures | They are answered for you (you are still asked above 2,000 shapes) |
+| 文字可能明显变小，或放大好几倍 | 字号和原图一致 |
+| 部分上标和下标颠倒 | 方向正确 |
+| 圆形渐变变成单一颜色，其他渐变被拉伸到错误的位置 | 颜色、方向和位置都和原图一致，仍是可以修改的 PowerPoint 渐变 |
+| 图案填充和箭头消失，整组的透明度丢失 | 都会保留 |
+| 横竖粗细不同的线条变成一样粗 | 粗细变化和原图一致 |
+| 画布不从 0,0 开始的图会整体偏移，画布大小不是整数的图会略微放大，线条还会偏离最多约 0.5 磅 | 位置不变，图片旋转或翻转过也一样 |
+| `±`、`°`、`×` 等符号可能换成别的字体 | 和旁边的文字字体一致 |
+| 一个标签可能被拆成好几个文本框 | 首尾相接的碎片合并成一个文本框 |
+| 所有内容套在多层组合里 | 每个对象都是独立的，已命名并选中 |
+| 每次都弹出确认窗口，图复杂时还会弹两次 | 自动确认（超过 2000 个形状时仍会询问） |
 
-## Install
+## 安装
 
-You need Windows and desktop PowerPoint 2019 or later, 64-bit or 32-bit. Administrator rights are not required.
+需要 Windows 和桌面版 PowerPoint 2019 或更新的版本，64 位、32 位均可，不需要管理员权限。
 
-1. Download this repository (**Code → Download ZIP**) and unzip the whole folder.
-2. Save your work and close PowerPoint.
-3. Double-click **`Install.cmd`** in the unzipped folder.
-4. Open PowerPoint. A new **SVG Editable** tab appears on the ribbon.
+1. 下载本仓库（**Code → Download ZIP**），解压整个文件夹。
+2. 保存并关闭 PowerPoint。
+3. 在解压后的文件夹里双击 **`Install.cmd`**。
+4. 打开 PowerPoint，功能区会多出“**SVG 可编辑**”选项卡。
 
-The script copies one DLL to `%LOCALAPPDATA%\PptSvgEditable` and registers it for your Windows account only. If you change the shortcut keys, they are saved in the registry under `HKEY_CURRENT_USER\Software\PptSvgEditable`. To remove everything, close PowerPoint and double-click **`Uninstall.cmd`**.
+安装脚本只会把一个 DLL 复制到 `%LOCALAPPDATA%\PptSvgEditable`，并为当前 Windows 用户注册。改过的快捷键保存在注册表 `HKEY_CURRENT_USER\Software\PptSvgEditable`。要全部卸载时，关闭 PowerPoint，双击 **`Uninstall.cmd`**。
 
-Windows may warn that the publisher is unknown, because the files are not signed. Both are short text files that you can open in Notepad to check. To go on, choose **Run**, or **More info → Run anyway**.
+因为文件没有数字签名，Windows 可能提示发布者未知。这两个都是很短的文本文件，可以先用记事本打开查看。确认后选“**运行**”，或“**更多信息 → 仍要运行**”。
 
-If you prefer PowerShell, or double-clicking is blocked on your computer, run this in the unzipped folder:
+如果习惯用 PowerShell，或者电脑禁止双击运行，可以在解压后的文件夹里执行：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-If every program on your computer runs as administrator (UAC is off, or you use the built-in Administrator account), Windows ignores add-ins installed for one user. The script notices this and installs for all users in `Program Files` instead. To choose that yourself, add `-AllUsers` to the command above and run it as administrator.
+如果电脑上所有程序都以管理员身份运行（关闭了 UAC，或使用内置的 Administrator 账号），Windows 会忽略只为单个用户安装的插件。脚本会自动识别这种情况，改为安装到 `Program Files`，供所有用户使用。也可以在上面的命令后加上 `-AllUsers`，并以管理员身份运行。
 
-## Use
+## 使用
 
-| Button | What it does |
+| 按钮 | 作用 |
 |---|---|
-| **Import SVG** | Picks SVG files, places them on the slide and converts them |
-| **Make Editable** | Converts the selected SVG. It can also fix oversized text in a figure you converted earlier with *Convert to Shape* |
-| **Combine to SVG** | Turns the pieces back into one SVG picture. Select any one object of the figure, or several objects to combine only those |
-| **Select Similar** | Selects everything on the slide that matches the selected object: text by size and color, lines and shapes by color and weight |
-| **Object List** | Opens PowerPoint's selection pane, where each object is listed by name |
-| **Shortcuts** | Shows and changes the shortcut keys |
+| **导入 SVG** | 选择 SVG 文件，插入当前页并转换 |
+| **转为可编辑** | 转换选中的 SVG。也能修复以前用“转换为形状”转换后文字过大的图 |
+| **组合为 SVG** | 把拆开的图重新组合成一张 SVG 图片。选中图里任意一个对象即可；选中多个对象时，只组合选中的部分 |
+| **选择同类** | 选中本页所有和当前对象同类的内容：文字按字号和颜色匹配，线条和形状按颜色和粗细匹配 |
+| **对象列表** | 打开 PowerPoint 的选择窗格，按名称列出每个对象 |
+| **快捷键** | 查看和修改快捷键 |
 
-After converting, click an empty area and then click the object you want to edit.
+转换后先点一下空白处，再点要修改的对象。
 
-**To move or resize the whole figure**, click any object in it and choose **Combine to SVG**. Text and line widths then scale with the figure, which a `Ctrl+G` group does not do. Choose **Make Editable** to split it again at the new size.
+**要移动或缩放整张图**，点一下图里任意一个对象，再点“**组合为 SVG**”。这样缩放时文字和线条粗细会一起变，用 `Ctrl+G` 组合则不会。需要修改时再点“**转为可编辑**”，会按新的大小重新拆开。
 
-| Default shortcut | Command |
+| 默认快捷键 | 功能 |
 |---|---|
-| `Ctrl+Alt+U` | Make Editable |
-| `Ctrl+Alt+G` | Combine to SVG |
+| `Ctrl+Alt+U` | 转为可编辑 |
+| `Ctrl+Alt+G` | 组合为 SVG |
 
-Pressing `Ctrl+Z` once after converting brings back the original SVG.
+转换后按一次 `Ctrl+Z`，就能回到原来的 SVG。
 
-The buttons are in Chinese when Office is in Chinese, and in English otherwise.
+Office 是中文界面时按钮显示中文，否则显示英文。
 
-Try it with the files in [`examples`](examples). They include a figure exported from Origin, public domain artwork, and a research figure and a flowchart with invented data. See [sources and licenses](examples/README.md).
+可以用 [`examples`](examples) 里的文件试一试。有 Origin 导出的图、公有领域的插图，也有数据虚构的科研图和流程图，[来源和许可见这里](examples/README.md)。
 
-## Build
+## 编译
 
-`build.ps1` compiles `src` into `dist\PptSvgEditable.dll`. It uses the C# compiler included with Windows and the Office interop assemblies installed with desktop Office, so there is nothing else to download.
+运行 `build.ps1`，会把 `src` 编译成 `dist\PptSvgEditable.dll`。它使用 Windows 自带的 C# 编译器和桌面版 Office 自带的互操作库，不需要另外下载。
 
-| File | Role |
+| 文件 | 作用 |
 |---|---|
-| `src/Connect.cs` | Ribbon buttons and the conversion sequence |
-| `src/Paint.cs` | Gradients, patterns, arrowheads, transparency and canvas size |
-| `src/Stroke.cs` | Outlines of lines whose width is not even |
-| `src/Outline.cs` | Reads SVG paths and transforms |
-| `src/Pose.cs` | Rotated, flipped and cropped pictures |
-| `src/Fixer.cs` | Font size, baseline, scripts, spacing, symbol fonts, canvas cropping |
-| `src/Arrange.cs` | Ungrouping, merging text, trimming pictures, naming, matching |
-| `src/Combine.cs` | Combines the pieces back into one SVG picture |
-| `src/OneUndo.cs` | Makes one Undo go straight back to the original |
-| `src/Shortcuts.cs` | Shortcut keys and their settings window |
-| `src/Package.cs` | Reads the original SVG from the presentation and builds the temporary file used to apply fills |
-| `src/Confirm.cs` | Answers PowerPoint's confirmation box |
-| `src/Lang.cs` | Chinese and English interface text |
-| `src/Icons.cs`, `src/icons/` | Ribbon icons, drawn by `docs/brand/make_brand.py` |
+| `src/Connect.cs` | 功能区按钮和转换流程 |
+| `src/Paint.cs` | 渐变、图案、箭头、透明度和画布大小 |
+| `src/Stroke.cs` | 粗细不匀的线条的轮廓 |
+| `src/Outline.cs` | 读取 SVG 的路径和坐标变换 |
+| `src/Pose.cs` | 旋转、翻转和裁剪过的图片 |
+| `src/Fixer.cs` | 字号、基线、上下标、字符间距、符号字体、画布裁剪 |
+| `src/Arrange.cs` | 取消组合、合并文字、收紧图片、命名、同类匹配 |
+| `src/Combine.cs` | 把拆开的部件重新组合成一张 SVG 图片 |
+| `src/OneUndo.cs` | 让一次撤销直接回到原图 |
+| `src/Shortcuts.cs` | 快捷键及其设置窗口 |
+| `src/Package.cs` | 从演示文稿里读取原始 SVG，并生成用来套用填充的临时文件 |
+| `src/Confirm.cs` | 代答 PowerPoint 的确认窗口 |
+| `src/Lang.cs` | 中英文界面文字 |
+| `src/Icons.cs`、`src/icons/` | 功能区图标，由 `docs/brand/make_brand.py` 绘制 |
 
-## Reporting a problem
+## 反馈问题
 
-Not every SVG can be guaranteed to look 100% like the original after converting. If you see a large difference, please [open an issue](../../issues/new/choose) on the project page and attach the SVG, a screenshot of the result and your PowerPoint version. Remove unpublished or private data first; a small file that shows the same problem is ideal.
+无法保证所有 SVG 图在转换后都和原图 100% 一致。如果出现较大差异，请在项目主页[提交 Issue](../../issues/new/choose)，附上 SVG 文件、转换结果的截图和 PowerPoint 版本号。提交前请去掉未发表或私密的数据，最好用一个能重现问题的小文件。
 
-## Community
+## 社区
 
-- [LINUX DO](https://linux.do): this project recognizes and thanks the LINUX DO community. Trying it out and sending feedback is welcome.
+- [LINUX DO](https://linux.do)：本项目认可并感谢 LINUX DO 社区，欢迎佬友们试用和反馈。
 
-## Credits
+## 致谢
 
-The voice in the video was generated with the open source [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) model, and the music was synthesized for this project. Example artwork is credited in [`examples`](examples/README.md).
+视频配音由开源语音模型 [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) 生成，配乐为本项目合成。示例插图的作者见 [`examples`](examples/README.md)。
 
-The code was written with the help of Claude (Anthropic). This project is not affiliated with Microsoft, OriginLab or Adobe. Origin is graphing software from OriginLab; its name and icon belong to OriginLab and appear in the video only to show where the figure came from.
+代码在 Claude（Anthropic）协助下编写。本项目与微软、OriginLab、Adobe 没有关联。Origin 是 OriginLab 公司的绘图软件，名称和图标归该公司所有，视频里出现只是为了说明图的来源。
 
-## License
+## 许可证
 
 Copyright 2026 ppt-svg-editable contributors
 
-This project is open source under the [Apache License 2.0](LICENSE).
+本项目以 [Apache License 2.0](LICENSE) 开源。
 
-- You may use, change and share it for free, including in commercial and closed source products.
-- When you pass on this add-in or a changed version of it, include the license and the existing copyright notices, and mark the files you changed.
-- Figures you edit with the add-in stay yours. The license does not apply to them.
-- It comes without any warranty.
+- 可以免费使用、修改和分享，也可以用于商业和闭源产品。
+- 分发本插件或修改版时，要附上许可证，保留原有的版权声明，并注明改动过的文件。
+- 用插件编辑的图仍归你自己，不受这个许可证约束。
+- 本插件不附带任何担保。
 
-Artwork by other people in [`examples`](examples/README.md) keeps its own license. This summary is only a guide; the license text decides.
+[`examples`](examples/README.md) 里他人创作的插图仍按各自的许可使用。以上只是概括，以许可证英文原文为准。
