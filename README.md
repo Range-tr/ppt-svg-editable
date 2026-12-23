@@ -8,7 +8,7 @@
 
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a><br><br><a href="#install">Install</a> · <a href="#use">Use</a> · <a href="docs/demo.mp4">Watch the video</a> · <a href="#reporting-a-problem">Report a problem</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
-PPT SVG Editable is a PowerPoint add-in for people who draw figures in OriginLab Origin, Matplotlib, Illustrator or Inkscape and finish them in slides. It turns an SVG picture into separate text, lines and shapes, and keeps it looking like the original.
+PPT SVG Editable is a PowerPoint add-in that lets you edit SVG figures right on the slide. It works with figures exported from programs such as OriginLab Origin, Matplotlib, Illustrator and Inkscape, and with SVG files downloaded from the web. It turns an SVG picture into separate text, lines and shapes, and keeps it looking like the original.
 
 [![Demo: five figures being converted and edited, and one combined, scaled and split again](docs/demo.webp)](docs/demo.mp4)
 

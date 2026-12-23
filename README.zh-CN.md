@@ -8,7 +8,7 @@
 
 <p align="center"><a href="README.md">English</a> · <b>简体中文</b><br><br><a href="#安装">安装</a> · <a href="#使用">使用</a> · <a href="docs/demo.mp4">观看视频</a> · <a href="#反馈问题">反馈问题</a> · <a href="CONTRIBUTING.md">参与改进</a></p>
 
-PPT SVG Editable 是一个 PowerPoint 插件，适合用 Origin 绘图软件、Matplotlib、Illustrator 或 Inkscape 作图，再放进幻灯片修改的人。它把 SVG 图片变成一个个独立的文字、线条和形状，并保持和原图一致的外观。
+PPT SVG Editable 是一个 PowerPoint 插件，让你直接在幻灯片里修改 SVG 图。无论是 Origin 绘图软件、Matplotlib、Illustrator、Inkscape 等软件导出的图，还是从网上下载的 SVG 素材，都可以使用。它把 SVG 图片变成一个个独立的文字、线条和形状，并保持和原图一致的外观。
 
 [![演示：转换并修改五张图，再把其中一张组合、缩放、重新拆开](docs/demo.webp)](docs/demo.mp4)
 
