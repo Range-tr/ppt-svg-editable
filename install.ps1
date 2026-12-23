@@ -17,6 +17,8 @@ New-Item -ItemType Directory -Force $dir | Out-Null
 Copy-Item "$PSScriptRoot\dist\PptSvgEditable.dll" $dll -Force
 Unblock-File $dll
 $id='{3F6E2A54-9C1D-4B7E-8A35-D20C7B91E64F}'
+# 路径必须原样写入：.NET 不会还原 %20 这类转义，用户名带空格或中文时会找不到文件。/ Write the path unescaped: .NET does not decode %20 here.
+$codeBase='file:///'+$dll.Replace('\','/')
 $asm=[Reflection.AssemblyName]::GetAssemblyName($dll).FullName
 # 64 位和 32 位 Office 读取的位置不同，两处都写。/ 64-bit and 32-bit Office read different locations; write both.
 $views=[Microsoft.Win32.RegistryView]::Registry64,[Microsoft.Win32.RegistryView]::Registry32
@@ -25,7 +27,7 @@ Set-Key 'Software\Classes\PptSvgEditable.Connect' @{''='PptSvgEditable'}
 Set-Key 'Software\Classes\PptSvgEditable.Connect\CLSID' @{''=$id}
 Set-Key "Software\Classes\CLSID\$id" @{''='PptSvgEditable.Connect'}
 Set-Key "Software\Classes\CLSID\$id\ProgId" @{''='PptSvgEditable.Connect'}
-Set-Key "Software\Classes\CLSID\$id\InprocServer32" @{''='mscoree.dll';ThreadingModel='Both';Class='PptSvgEditable.Connect';Assembly=$asm;RuntimeVersion='v4.0.30319';CodeBase=([Uri]$dll).AbsoluteUri}
+Set-Key "Software\Classes\CLSID\$id\InprocServer32" @{''='mscoree.dll';ThreadingModel='Both';Class='PptSvgEditable.Connect';Assembly=$asm;RuntimeVersion='v4.0.30319';CodeBase=$codeBase}
 Set-Key 'Software\Microsoft\Office\PowerPoint\Addins\PptSvgEditable.Connect' @{FriendlyName='PPT SVG Editable';Description='Turn SVG pictures into editable PowerPoint objects / 把 SVG 转为可编辑对象';LoadBehavior=3}
 # 当前用户的旧注册会盖过全局的，改为全局安装时要去掉。
 if($AllUsers){ foreach($v in $views){ $b=[Microsoft.Win32.RegistryKey]::OpenBaseKey('CurrentUser',$v); foreach($p in 'Software\Classes\PptSvgEditable.Connect',"Software\Classes\CLSID\$id",'Software\Microsoft\Office\PowerPoint\Addins\PptSvgEditable.Connect'){ $b.DeleteSubKeyTree($p,$false) }; $b.Close() } }

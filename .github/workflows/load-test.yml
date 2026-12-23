@@ -33,3 +33,15 @@ jobs:
       - name: Load for one user
         shell: powershell
         run: .\tests\loadtest.ps1
+      - name: Uninstall
+        shell: powershell
+        run: .\uninstall.ps1
+      # A Windows user name can contain spaces and Chinese characters.
+      - name: Install into a folder with a space and Chinese characters
+        shell: powershell
+        run: |
+          $env:LOCALAPPDATA="$env:RUNNER_TEMP\my name $([char]0x5F20)$([char]0x4E09)"
+          .\install-user.ps1
+          .\tests\loadtest.ps1
+          .\uninstall.ps1
+          if(Get-ChildItem $env:LOCALAPPDATA){ throw 'left behind' }
