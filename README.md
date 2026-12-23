@@ -76,7 +76,9 @@ Try it with the files in [`examples`](examples). They include a figure exported 
 | Microsoft 365, 64-bit, Chinese interface | Tested with every example |
 | Microsoft 365, 64-bit, English buttons | Tested, but not with an English copy of Office |
 | 32-bit | Installer support added. The add-in converted every example correctly in a 32-bit process, but has not run inside a real 32-bit PowerPoint. Installing and loading, 64-bit and 32-bit, are also checked on a clean English Windows Server 2025 by the [load test](.github/workflows/load-test.yml), which does not use Office |
-| 2019, 2021, 2024 for Windows | Should work, because they include *Convert to Shape*. Not tested yet |
+| 2021, 2024 retail, 64-bit | Very likely to work: in December 2026 Microsoft's installer gave them the same main build (16.0.20625) as the Microsoft 365 version tested above. Conversion itself has not been tested, because it needs a licensed copy |
+| 2019 retail, 64-bit | Should work, not tested. Microsoft's last listed update for it is Version 2508, from October 2025 |
+| 2019, LTSC 2021, LTSC 2024 volume licenses | Should work, not tested. These stay on older builds: Versions 1808, 2108 and 2408 |
 | 2016 and earlier | Not supported: no *Convert to Shape* for SVG |
 | Mac, web, WPS | Not supported: this type of add-in does not run on Mac or the web, and WPS has not been tested |
 
