@@ -23,32 +23,6 @@ namespace PptSvgEditable
                 Lang.T("逐个拆分", "Split every point"), Lang.T("每个点都能单独修改，但可能要等很久。", "Each point stays editable, but it may take a long time."));
         }
 
-        /// <summary>PowerPoint 插入图片时丢了内容。返回 true 选择原文件，false 直接拆分，null 取消。</summary>
-        public static bool? Lost(IntPtr window)
-        {
-            return Pick(window, Lang.T("PowerPoint 插入这张图时丢了一些内容", "PowerPoint dropped parts of this picture"),
-                Lang.T("draw.io、Mermaid 等软件写的文字和颜色，PowerPoint 读不懂，只留下图片、空白或黑块。", "PowerPoint cannot read some text and colors written by tools such as draw.io and Mermaid."),
-                Lang.T("选择原来的 SVG 文件（推荐）", "Choose the original SVG file (recommended)"), Lang.T("内容完整，文字可以编辑，位置和大小不变。", "Complete, with editable text, in the same place and size."),
-                Lang.T("直接拆分", "Convert as it is"), Lang.T("只用幻灯片上现有的内容，部分文字不能编辑。", "Uses what is on the slide. Some text will not be editable."));
-        }
-
-        /// <summary>让用户找到原来的文件；取消时返回 null。</summary>
-        public static string File(IntPtr window, string folder)
-        {
-            using (OpenFileDialog d = new OpenFileDialog())
-            {
-                d.Title = Lang.T("选择这张图原来的 SVG 文件", "Choose the original SVG file of this picture");
-                d.Filter = "SVG|*.svg";
-                if (!string.IsNullOrEmpty(folder) && System.IO.Directory.Exists(folder)) d.InitialDirectory = folder;
-                return d.ShowDialog(new Owner(window)) == DialogResult.OK ? d.FileName : null;
-            }
-        }
-
-        public static bool Different(IntPtr window)
-        {
-            return MessageBox.Show(new Owner(window), Lang.T("这个文件的宽高比例和幻灯片上的图不一样，可能不是同一张图。仍然使用吗？", "This file has different proportions from the picture on the slide and may be another figure. Use it anyway?"), Lang.Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
-        }
-
         static bool? Pick(IntPtr window, string title, string text, string first, string firstText, string second, string secondText)
         {
             using (Form f = new Form())

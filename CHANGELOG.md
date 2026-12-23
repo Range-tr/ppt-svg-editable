@@ -4,7 +4,8 @@
 
 - Figures that would become more than 1,000 objects: choose to merge matching data points into one object each, or split them all / 拆开后超过 1000 个对象的图：可以选择把同一种数据点合并成一个对象，也可以逐个拆分
 - Works with files from many more programs, checked with figures from draw.io, Mermaid, PlantUML, Graphviz, Matplotlib, Plotly, ECharts, Vega, ggplot2, gnuplot, LibreOffice, Tableau, QGIS, ChemDraw, TikZ, Excalidraw and others / 支持更多软件导出的文件，用 draw.io、Mermaid、PlantUML、Graphviz、Matplotlib、Plotly、ECharts、Vega、ggplot2、gnuplot、LibreOffice、Tableau、QGIS、ChemDraw、TikZ、Excalidraw 等软件的图检查过
-- Text in draw.io and Mermaid figures stays text when the file is opened with Import SVG. When such a figure was dragged onto the slide, Make Editable offers to use the original file / 用“导入 SVG”打开 draw.io、Mermaid 的图，文字仍是文字；如果图是拖进幻灯片的，“转为可编辑”会提醒选择原来的文件
+- Text in draw.io and Mermaid figures stays text when the file is opened with Import SVG / 用“导入 SVG”打开 draw.io、Mermaid 的图，文字仍是文字
+- The "Text is not SVG" notice in draw.io files is removed / 去掉 draw.io 文件里 “Text is not SVG” 的提示语
 - draw.io files too large for PowerPoint to open can be converted / PowerPoint 打不开的大型 draw.io 文件也能转换
 - Splitting a combined figure again keeps labels in one piece, and lines, pictures and arrows in the right place and width / 组合后再次拆分，标签不会散开，线条、图片和箭头的位置和粗细保持准确
 - Clipped shapes and pictures stay clipped / 裁剪过的图形和图片仍然保持裁剪

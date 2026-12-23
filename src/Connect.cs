@@ -290,7 +290,6 @@ namespace PptSvgEditable
                     if (!files.TryGetValue(g.Id, out file))
                     {
                         file = Package.Svg(slide, g.Id);
-                        if (ManyObjects == 0 && Lost.Found(file)) { file = Original(g, file); if (file == null) return; }
                     }
                     float[] size = Lost.Size(file, fw, fh);
                     if (size != null) // 原图只是一个小方块：以它为中心放大到应有的大小，但不超出幻灯片
@@ -371,26 +370,6 @@ namespace PptSvgEditable
 
         /// <summary>供脚本和宏调用：对象太多时怎么办。0 询问，1 合并同类的点，2 逐个拆分。</summary>
         public int ManyObjects { get; set; }
-
-        // PowerPoint 插入图片时丢了内容，让用户选择原来的文件。取消时返回 null
-        byte[] Original(PPT.Shape g, byte[] now)
-        {
-            timer.Stop(); // 窗口开着时定时器仍会触发，先停下
-            try
-            {
-                IntPtr window = new IntPtr(app.HWND);
-                bool? answer = Ask.Lost(window);
-                if (answer == null) return null;
-                if (answer == false) return now;
-                string path = Ask.File(window, ((PPT.Presentation)slide.Parent).Path);
-                if (path == null) return null;
-                byte[] file = System.IO.File.ReadAllBytes(path);
-                float[] a = Package.ViewBox(new System.IO.MemoryStream(now)), b = Package.ViewBox(new System.IO.MemoryStream(file));
-                if (a != null && b != null && Math.Abs(a[2] * b[3] / (a[3] * b[2]) - 1) > 0.02 && !Ask.Different(window)) return null;
-                return file;
-            }
-            finally { if (timer != null) timer.Start(); }
-        }
 
         // 对象太多、又有大量同样的点时，让用户选择。返回 true 合并，false 逐个拆分，null 取消。
         bool? Choose(int now, int merged)

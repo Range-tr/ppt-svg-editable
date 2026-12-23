@@ -111,6 +111,7 @@ namespace PptSvgEditable
             using (XmlReader r = XmlReader.Create(new MemoryStream(svg), set)) doc.Load(r);
             if (doc.DocumentType != null) doc.RemoveChild(doc.DocumentType);
             doc.DocumentElement.RemoveAttribute("content"); // draw.io 的源文件，见 Lost.Slim
+            foreach (XmlElement e in doc.SelectNodes("//*[local-name()='text'][starts-with(.,'Text is not SVG') or starts-with(.,'Viewer does not support full SVG')]")) { e.ParentNode.RemoveChild(e); changed = true; } // draw.io 的提示语，浏览器里看不到
             foreach (XmlElement e in doc.SelectNodes("//*[local-name()='svg' or local-name()='g' or local-name()='defs']")) Without(e, null);
             foreach (XmlElement e in doc.SelectNodes("//*[@id]")) if (!ids.ContainsKey(e.GetAttribute("id"))) ids.Add(e.GetAttribute("id"), e);
             foreach (XmlElement e in doc.SelectNodes("//*[local-name()='style']")) ReadStyle(e.InnerText);

@@ -81,7 +81,9 @@ After converting, click an empty area and then click the object you want to edit
 
 **Figures with many data points**, such as a scatter plot with thousands of dots: when a figure would become more than 1,000 objects, you are asked first. You can merge matching points into one object, which keeps PowerPoint responsive, leaves the look unchanged and lets you recolor a whole series at once. Or you can still split every point.
 
-**Figures from draw.io, Mermaid and similar programs** lose some text and colors when they are dragged onto a slide. If you then choose **Make Editable**, the add-in offers to use the original SVG file instead. The figure stays in the same place and at the same size.
+**Figures from draw.io and Mermaid**: open them with **Import SVG** and the text can be edited. Both programs store text as web page content, which PowerPoint cannot read and drops when the file is dragged onto a slide: draw.io labels are left as small bitmaps, and Mermaid figures may lose text or turn black. **Make Editable** still splits such a picture, but it cannot bring the lost text back.
+
+To keep draw.io labels editable even when the file is dragged in, select all shapes in draw.io, check **Convert labels to SVG** in the Text tab of the format panel, and export again.
 
 **To move or resize the whole figure**, click any object in it and choose **Combine to SVG**. Text and line widths then scale with the figure, which a `Ctrl+G` group does not do. Choose **Make Editable** to split it again at the new size.
 
@@ -110,7 +112,7 @@ Try it with the files in [`examples`](examples). They include a figure exported 
 | `src/Clip.cs`, `src/Crop.cs` | Clipping regions, and the visible part of images |
 | `src/Loose.cs` | Removes nested groups before converting, which makes it faster |
 | `src/Dots.cs`, `src/Merge.cs` | Merge matching data points |
-| `src/Lost.cs`, `src/Ask.cs` | Notice content lost on insertion, and the question windows |
+| `src/Lost.cs`, `src/Ask.cs` | Handle draw.io files too large for PowerPoint, and the question window |
 | `src/Pose.cs` | Rotated, flipped and cropped pictures |
 | `src/Fixer.cs` | Font size, baseline, scripts, spacing, symbol fonts, canvas cropping |
 | `src/Mixed.cs` | Bold, italic or underlined words inside a line of text |

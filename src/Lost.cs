@@ -1,108 +1,13 @@
-// PowerPoint 插入 SVG 时会改写文件：网页形式的文字（foreignObject）和 CSS 样式都丢掉了，
-// draw.io 图的文字变成图片，Mermaid 图变成黑块。这里从留下的痕迹判断，好提醒用户选择原来的文件。
+// draw.io 把整份源文件放进了导出的 SVG，太大时 PowerPoint 打不开，只放一个方块。这里处理这种文件。
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
-using System.Windows;
-using System.Windows.Media;
-using System.Xml;
 
 namespace PptSvgEditable
 {
     static class Lost
     {
-        public static bool Found(byte[] svg)
-        {
-            if (svg == null || svg.Length > 20000000) return false;
-            XmlDocument d = new XmlDocument { XmlResolver = null };
-            try { using (XmlReader r = XmlReader.Create(new MemoryStream(svg), new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null })) d.Load(r); }
-            catch (XmlException) { return false; }
-            if (d.SelectSingleNode("//*[local-name()='foreignObject' or local-name()='style']") != null) return false; // 内容还在
-            int words = 0;
-            foreach (XmlNode t in d.SelectNodes("//*[local-name()='text']"))
-            {
-                words++;
-                if (t.InnerText.StartsWith("Text is not SVG") || t.InnerText.Contains("does not support full SVG 1.1")) return true; // draw.io
-            }
-            if (d.DocumentElement.GetAttribute("id").StartsWith("ge-svg") && d.SelectSingleNode("//*[local-name()='image']") != null) return true; // 新版 draw.io 用图片代替文字
-            return Blank(d, words > 0) || words > 0 && (Dark(d, words) || Unseen(d));
-        }
-
-        // Mermaid 的标签只剩下空的组
-        static bool Blank(XmlDocument d, bool words)
-        {
-            int blank = 0;
-            foreach (XmlElement g in d.SelectNodes("//*[local-name()='g'][@transform]"))
-            {
-                bool only = true, zero = false;
-                foreach (XmlNode n in g.ChildNodes)
-                {
-                    XmlElement c = n as XmlElement;
-                    if (c == null) continue;
-                    if (c.LocalName == "rect" && c.GetAttribute("width") == "0" && c.GetAttribute("height") == "0") zero = true; else only = false;
-                }
-                if (only && (zero || !words)) blank++;
-            }
-            return blank >= 2;
-        }
-
-        // 颜色写在 CSS 里的图，丢掉样式后形状和文字都是黑的，文字看不见
-        static bool Dark(XmlDocument d, int words)
-        {
-            List<Geometry> black = new List<Geometry>();
-            int hidden = 0;
-            try { Look(d.DocumentElement, Affine.Identity, black, ref hidden); } catch (FormatException) { return false; }
-            return hidden >= 2 && hidden * 4 >= words || hidden == words;
-        }
-
-        // 线条的颜色也写在 CSS 里时，丢掉样式后线条就看不见了。数一数有多少条这样的线
-        // （作者自己也可能留下一两条无色的线，所以要占到一成以上才算）
-        static bool Unseen(XmlDocument d)
-        {
-            int n = Unseen(d.DocumentElement, false, false);
-            return n >= 2 && n * 10 >= d.SelectNodes("//*[local-name()='line' or local-name()='path' or local-name()='rect' or local-name()='polyline' or local-name()='polygon' or local-name()='circle' or local-name()='ellipse']").Count;
-        }
-
-        static int Unseen(XmlElement e, bool stroke, bool hollow)
-        {
-            string style = e.GetAttribute("style");
-            stroke |= e.HasAttribute("stroke") || Regex.IsMatch(style, "(^|[;\\s])stroke\\s*:");
-            if (e.HasAttribute("fill")) hollow = e.GetAttribute("fill") == "none";
-            if (stroke || e.HasAttribute("opacity") && Outline.Numbers(e.GetAttribute("opacity"))[0] == 0) return 0;
-            switch (e.LocalName)
-            {
-                case "defs": case "symbol": case "clipPath": case "mask": case "marker": case "pattern": return 0;
-                case "line": return 1;
-                case "path": case "polyline": case "rect": case "polygon": case "circle": case "ellipse": return hollow && e.HasAttribute("stroke-width") ? 1 : 0;
-            }
-            int n = 0;
-            foreach (XmlNode c in e.ChildNodes) if (c is XmlElement) n += Unseen((XmlElement)c, stroke, hollow);
-            return n;
-        }
-
-        static void Look(XmlElement e, Affine space, List<Geometry> black, ref int hidden)
-        {
-            if (e.HasAttribute("fill") || e.GetAttribute("style").Contains("fill") || black.Count > 3000) return; // 有颜色就不是这种情况
-            space = space * Affine.Parse(e.GetAttribute("transform"));
-            switch (e.LocalName)
-            {
-                case "svg": case "g": case "a":
-                    foreach (XmlNode n in e.ChildNodes) if (n is XmlElement) Look((XmlElement)n, space, black, ref hidden);
-                    return;
-                case "rect": case "circle": case "ellipse": case "polygon": case "path":
-                    string edge = Paint.Edge(e);
-                    if (edge.Length > 0 && edge.Length < 20000) black.Add(Region.Move(Geometry.Parse("F1" + edge), space));
-                    return;
-                case "text":
-                    double[] x = Outline.Numbers(e.GetAttribute("x")), y = Outline.Numbers(e.GetAttribute("y"));
-                    double[] at = space.At(x.Length > 0 ? x[0] : 0, (y.Length > 0 ? y[0] : 0) - 3);
-                    foreach (Geometry g in black) if (g.FillContains(new Point(at[0], at[1]))) { hidden++; break; }
-                    return;
-            }
-        }
-
         static readonly Regex Source = new Regex("<svg\\b[^>]*?(\\scontent=\"[^\"]*\")");
         const int Long = 20000;
 
