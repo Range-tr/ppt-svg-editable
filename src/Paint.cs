@@ -60,9 +60,7 @@ namespace PptSvgEditable
                 using (XmlTextWriter w = new XmlTextWriter(p.File, new UTF8Encoding(false))) p.doc.Save(w);
                 return p;
             }
-            catch (XmlException) { return null; }
-            catch (FormatException) { return null; }
-            catch (OverflowException) { return null; }
+            catch (Exception) { return null; } // SVG 的写法五花八门，读不懂就按原来的方式转换
         }
 
         /// <summary>改写后的画布比原来的宽、高多少倍。放置副本时要乘上，画面才对得准。</summary>

@@ -292,8 +292,9 @@ namespace PptSvgEditable
                         if (dx != 0 || dy != 0) look = Arrange.Render(slide);
                     }
                     texts = Combine.Texts(g);
+                    before = Ids(); // 在放上副本之前记，失败时才知道哪些该拿掉
                     if (paint != null) g = Swap(g);
-                    before = Ids(); current = g.Id; idle = 0;
+                    current = g.Id; idle = 0;
                     FocusSlide();
                     g.Select(Office.MsoTriState.msoTrue);
                     app.CommandBars.ExecuteMso("ObjectsUngroup");
@@ -320,7 +321,9 @@ namespace PptSvgEditable
                 Arrange.TrimPictures(made);
                 Arrange.LowerPictures(slide, made);
                 Arrange.Name(made);
-                if (paint != null) paint.Apply(app, slide, made, fl, ft, fw, fh);
+                if (paint != null)
+                    try { paint.Apply(app, slide, made, fl, ft, fw, fh); }
+                    catch (Exception) { } // 这时已经换成接近的纯色，其余部分照样可用
                 if (pose != null && source != 0) made = pose.Restore(slide, made);
                 pose = null;
                 Combine.Mark(made);
@@ -333,6 +336,7 @@ namespace PptSvgEditable
             }
             catch (COMException ex)
             {
+                if (current == 0 && source != 0) { Restore(); failed++; } // 收尾时出错，回到原图
                 if (++idle > 200) { Restore(); Stop(); Tell(Lang.T("转换没有完成：", "The conversion did not finish: ") + ex.Message); } // PowerPoint 正忙时会短暂报错，稍后重试
             }
             catch (Exception ex) { Restore(); Stop(); Tell(Lang.T("转换没有完成：", "The conversion did not finish: ") + ex.Message); }
@@ -342,9 +346,12 @@ namespace PptSvgEditable
         PPT.Shape Swap(PPT.Shape g)
         {
             PPT.Shape c;
-            try { c = slide.Shapes.AddPicture(paint.File, Office.MsoTriState.msoFalse, Office.MsoTriState.msoTrue, fl, ft, (float)(fw * paint.WideX), (float)(fh * paint.WideY)); }
+            string file = paint.File;
+            try { c = slide.Shapes.AddPicture(file, Office.MsoTriState.msoFalse, Office.MsoTriState.msoTrue, fl, ft, (float)(fw * paint.WideX), (float)(fh * paint.WideY)); }
             catch (COMException) { paint = null; pose = null; fl = g.Left; ft = g.Top; fw = g.Width; fh = g.Height; return g; }
-            finally { Package.TryDelete(paint == null ? "" : paint.File); }
+            finally { Package.TryDelete(file); }
+            source = g.Id;
+            c.Name = copied = "PptSvgEditable-" + Guid.NewGuid().ToString("N");
             int z = g.ZOrderPosition;
             while (c.ZOrderPosition > z + 1)
             {
@@ -352,8 +359,6 @@ namespace PptSvgEditable
                 c.ZOrder(Office.MsoZOrderCmd.msoSendBackward);
                 if (c.ZOrderPosition >= was) break;
             }
-            source = g.Id;
-            c.Name = copied = "PptSvgEditable-" + Guid.NewGuid().ToString("N");
             g.Visible = Office.MsoTriState.msoFalse;
             return c;
         }
@@ -364,12 +369,16 @@ namespace PptSvgEditable
             if (source == 0 || slide == null) return;
             try
             {
-                PPT.Shape c = Find(current), g = Find(source);
-                if (c != null) c.Delete();
-                if (g != null) { g.Visible = Office.MsoTriState.msoTrue; }
+                PPT.Shape g = Find(source);
+                if (g != null) g.Visible = Office.MsoTriState.msoTrue;
+                for (int i = slide.Shapes.Count; i > 0; i--)
+                {
+                    PPT.Shape x = slide.Shapes[i]; // 副本，或者由它拆出来的对象
+                    if (x.Name == copied || (before != null && !before.Contains(x.Id))) x.Delete();
+                }
             }
             catch (COMException) { }
-            source = 0; paint = null; copied = null;
+            source = 0; paint = null; copied = null; pose = null; look = null;
         }
 
         // 焦点在缩略图或备注栏时无法选中图形，先切回编辑区。
