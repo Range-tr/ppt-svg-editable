@@ -8,7 +8,7 @@
 
 <p align="center"><a href="README.md">English</a> · <b>简体中文</b><br><br><a href="#安装">安装</a> · <a href="#使用">使用</a> · <a href="docs/demo.mp4">观看视频</a> · <a href="#限制">限制</a> · <a href="CONTRIBUTING.md">参与改进</a></p>
 
-PPT SVG Editable 是一个 PowerPoint 插件，适合用 Origin、Matplotlib、Illustrator 或 Inkscape 作图，再放进幻灯片修改的人。它把 SVG 图片变成一个个独立的文字、线条和形状，并保持和原图一致的外观。
+PPT SVG Editable 是一个 PowerPoint 插件，适合用 Origin 绘图软件、Matplotlib、Illustrator 或 Inkscape 作图，再放进幻灯片修改的人。它把 SVG 图片变成一个个独立的文字、线条和形状，并保持和原图一致的外观。
 
 [![演示：转换并修改五张图，再把其中一张组合、缩放、重新拆开](docs/demo.webp)](docs/demo.mp4)
 
@@ -143,7 +143,7 @@ Office 是中文界面时按钮显示中文，否则显示英文。
 
 视频剪掉了转换时的等待，鼠标和镜头缩放是后期加上的。配音由开源语音模型 [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) 生成，配乐为本项目合成。示例插图的作者见 [`examples`](examples/README.md)。
 
-代码在 Claude（Anthropic）协助下编写。本项目与微软、OriginLab、Adobe 没有关联。
+代码在 Claude（Anthropic）协助下编写。本项目与微软、OriginLab、Adobe 没有关联。Origin 是 OriginLab 公司的绘图软件，名称和图标归该公司所有，视频里出现只是为了说明图的来源。
 
 ## 许可证
 

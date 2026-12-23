@@ -8,7 +8,7 @@
 
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a><br><br><a href="#install">Install</a> · <a href="#use">Use</a> · <a href="docs/demo.mp4">Watch the video</a> · <a href="#limits">Limits</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
-PPT SVG Editable is a PowerPoint add-in for people who draw figures in Origin, Matplotlib, Illustrator or Inkscape and finish them in slides. It turns an SVG picture into separate text, lines and shapes, and keeps it looking like the original.
+PPT SVG Editable is a PowerPoint add-in for people who draw figures in OriginLab Origin, Matplotlib, Illustrator or Inkscape and finish them in slides. It turns an SVG picture into separate text, lines and shapes, and keeps it looking like the original.
 
 [![Demo: five figures being converted and edited, and one combined, scaled and split again](docs/demo.webp)](docs/demo.mp4)
 
@@ -143,7 +143,7 @@ You can help fill this table: install the add-in, close PowerPoint, run `powersh
 
 In the video, waiting during conversion was cut, and the pointer and camera zoom were added afterwards. The voice was generated with the open source [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) model, and the music was synthesized for this project. Example artwork is credited in [`examples`](examples/README.md).
 
-The code was written with the help of Claude (Anthropic). This project is not affiliated with Microsoft, OriginLab or Adobe.
+The code was written with the help of Claude (Anthropic). This project is not affiliated with Microsoft, OriginLab or Adobe. Origin is graphing software from OriginLab; its name and icon belong to OriginLab and appear in the video only to show where the figure came from.
 
 ## License
 
