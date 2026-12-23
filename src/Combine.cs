@@ -251,9 +251,12 @@ namespace PptSvgEditable
             string head;
             using (StreamReader r = new StreamReader(file, Encoding.UTF8)) head = r.ReadToEnd();
             Match size = Regex.Match(head, "^<svg width=\"([\\d.]+)\" height=\"([\\d.]+)\"");
-            Match at = Regex.Match(head, "<g [^>]*transform=\"translate\\((-?[\\d.]+) (-?[\\d.]+)\\)\"");
-            if (!size.Success || !at.Success) throw new InvalidOperationException(Lang.T("这个版本的 PowerPoint 不能导出 SVG。", "This version of PowerPoint cannot export SVG."));
-            return new float[] { -Number(at, 1) * 0.75f, -Number(at, 2) * 0.75f, Number(size, 1) * 0.75f, Number(size, 2) * 0.75f };
+            // 有一个方向的位移是 0 时写成 matrix(1 0 0 1 x y)，两个方向都是 0 时可能不写
+            Match first = Regex.Match(head, "^<svg[^>]*>\\s*(?:<defs>.*?</defs>\\s*)*(<g\\b[^>]*>)", RegexOptions.Singleline);
+            Match at = Regex.Match(first.Groups[1].Value, "transform=\"(?:translate\\(|matrix\\(1 0 0 1 )(-?[\\d.]+) (-?[\\d.]+)\\)\"");
+            if (!size.Success || !first.Success || (!at.Success && first.Groups[1].Value.Contains("transform="))) throw new InvalidOperationException(Lang.T("这个版本的 PowerPoint 不能导出 SVG。", "This version of PowerPoint cannot export SVG."));
+            float x = at.Success ? Number(at, 1) : 0, y = at.Success ? Number(at, 2) : 0;
+            return new float[] { -x * 0.75f, -y * 0.75f, Number(size, 1) * 0.75f, Number(size, 2) * 0.75f };
         }
 
         static float Number(Match m, int group) { return float.Parse(m.Groups[group].Value, CultureInfo.InvariantCulture); }

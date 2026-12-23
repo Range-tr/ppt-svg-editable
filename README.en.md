@@ -8,11 +8,11 @@
 
 <p align="center"><a href="README.md">简体中文</a> · <b>English</b><br><br><a href="#install">Install</a> · <a href="#use">Use</a> · <a href="https://range-tr.github.io/ppt-svg-editable/?lang=en">Watch the video</a> · <a href="#reporting-a-problem">Report a problem</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
-PPT SVG Editable is a PowerPoint add-in that lets you edit SVG figures right on the slide. It works with figures exported from programs such as OriginLab Origin, Matplotlib, Illustrator, Inkscape and draw.io, and with SVG files downloaded from the web. It turns an SVG picture into separate text, lines and shapes, and keeps it looking like the original.
+PPT SVG Editable is a PowerPoint add-in that lets you edit SVG figures right on the slide. Paste an SVG, click one button, and it becomes separate text, lines and shapes that still look like the original. It works with figures exported from programs such as OriginLab Origin, draw.io, Matplotlib, Illustrator and Inkscape, and with SVG files downloaded from the web.
 
-[![Demo: five figures being converted and edited, and one combined, scaled and split again](docs/demo.webp)](https://range-tr.github.io/ppt-svg-editable/?lang=en)
+[![Demo: editing an Origin plot, a draw.io diagram and several illustrations, then figures from 15 programs](docs/demo.webp)](https://range-tr.github.io/ppt-svg-editable/?lang=en)
 
-<p align="center"><a href="https://range-tr.github.io/ppt-svg-editable/?lang=en"><b>Watch with sound (69 s, plays in your browser)</b></a></p>
+<p align="center"><a href="https://range-tr.github.io/ppt-svg-editable/?lang=en"><b>Watch with sound (85 s, plays in your browser)</b></a></p>
 
 ## How it works
 
@@ -24,6 +24,20 @@ One picture becomes many separate parts. This cell turns into 430 objects, and y
 
 Everything happens on your computer. The add-in makes no network connections, and the original SVG file is never changed.
 
+## Edit draw.io diagrams in place
+
+Export an SVG from draw.io, paste it on a slide and choose **Make Editable**. You can then change every box, arrow and label without going back to draw.io to export again. Bold text, font sizes, colors and centering are kept, and the "Text is not SVG" notice does not appear.
+
+![The same draw.io diagram: one picture after pasting, and 72 objects after converting, with one label renamed and three boxes recolored](docs/images/drawio-en.png)
+
+## Figures from many sources
+
+Charts, flowcharts, illustrations, formulas, molecules and even sheet music can be converted. These 15 figures come from 15 different programs. The number shows how many objects you can edit in each one.
+
+![Figures from 15 programs with their object counts: Origin, Matplotlib, Plotly, ECharts, Vega-Lite, draw.io, Mermaid, Graphviz, Excalidraw, D3.js, Adobe Illustrator, Inkscape, MathJax, RDKit and abcjs](docs/images/sources-en.png)
+
+Figures from PlantUML, ggplot2, gnuplot, LibreOffice, Tableau, QGIS, ChemDraw, TikZ and others have been checked too.
+
 ## Why not the built-in conversion?
 
 PowerPoint can already convert an SVG with *Convert to Shape*, but the result often needs a lot of repair. This add-in runs that same conversion and then corrects what goes wrong. Figures exported from Origin show the biggest difference: the built-in conversion enlarges the text several times and piles it up.
@@ -34,14 +48,14 @@ PowerPoint can already convert an SVG with *Convert to Shape*, but the result of
 |---|---|
 | Text can be clearly too small, or several times too large | Font sizes match the original |
 | Some superscripts and subscripts are swapped | They point the right way |
+| Text in draw.io and Mermaid figures loses its bold type, color and centering, turns into bitmaps or black boxes, or disappears | All of the text is there with its style, ready to edit |
+| One label may be split into several boxes | Adjoining pieces become one text box |
+| `±`, `°`, `×` and similar characters may switch to another font | They keep the font of the surrounding text |
 | Round gradients turn into one flat color, and other gradients are stretched to the wrong place | Colors, direction and position match, and they stay editable PowerPoint gradients |
 | Pattern fills and arrowheads disappear, and the transparency of a group is lost | They are kept |
+| Clipped content shows again, such as curves outside the axes or a photo outside its round window | It stays clipped as in the original |
 | A line that is thick in one direction and thin in the other becomes the same width everywhere | It keeps its shape |
 | The figure shifts when the canvas does not start at 0,0, is slightly enlarged when its size is not a whole number, and lines drift by up to about 0.5 pt | Everything stays in place, also when the picture is rotated or flipped |
-| `±`, `°`, `×` and similar characters may switch to another font | They keep the font of the surrounding text |
-| One label may be split into several boxes | Adjoining pieces become one text box |
-| Text in draw.io and Mermaid figures turns into bitmaps or black boxes, or disappears | All of the text is there, ready to edit |
-| Clipped content shows again, such as curves outside the axes or a photo outside its round window | It stays clipped as in the original |
 | Everything sits inside nested groups | Every object is separate, named and selected |
 | A confirmation box appears each time, and a second one for complex figures | They are answered for you (you are still asked above 6,000 shapes) |
 
@@ -54,7 +68,9 @@ You need Windows and desktop PowerPoint 2019 or later, 64-bit or 32-bit. Adminis
 3. Double-click **`Install.cmd`** in the unzipped folder.
 4. Open PowerPoint. A new **SVG Editable** tab appears on the ribbon.
 
-The script copies one DLL to `%LOCALAPPDATA%\PptSvgEditable` and registers it for your Windows account only. If you change the shortcut keys, they are saved in the registry under `HKEY_CURRENT_USER\Software\PptSvgEditable`. To remove everything, close PowerPoint and double-click **`Uninstall.cmd`**.
+The script copies one DLL to `%LOCALAPPDATA%\PptSvgEditable` and registers it for your Windows account only. Changed shortcut keys and the interface language are saved in the registry under `HKEY_CURRENT_USER\Software\PptSvgEditable`. To remove everything, close PowerPoint and double-click **`Uninstall.cmd`**.
+
+**To update**, close PowerPoint, download the new version and double-click `Install.cmd` again. Your settings are kept.
 
 Windows may warn that the publisher is unknown, because the files are not signed. Both are short text files that you can open in Notepad to check. To go on, choose **Run**, or **More info → Run anyway**.
 
@@ -80,14 +96,7 @@ If every program on your computer runs as administrator (UAC is off, or you use 
 | **Select Similar** | Selects everything on the slide that matches the selected object: text by size and color, lines and shapes by color and weight |
 | **Object List** | Opens PowerPoint's selection pane, where each object is listed by name |
 | **Shortcuts** | Shows and changes the shortcut keys |
-
-**Figures with many data points**, such as a scatter plot with thousands of dots: when a figure would become more than 1,000 objects, you are asked first. You can merge matching points into one object, which keeps PowerPoint responsive, leaves the look unchanged and lets you recolor a whole series at once. Or you can still split every point.
-
-**Pasting and dragging go through the add-in too.** SVG files from draw.io, Mermaid and other programs contain things PowerPoint cannot read, so inserting them directly may lose text or shapes or turn parts black. With the add-in installed, `Ctrl+V`, the Paste button, **Paste SVG** in the right-click menu and dragging a file in all rewrite those parts first, with the same result as **Import SVG**.
-
-PowerPoint's own *Insert → Pictures* does not go through the add-in; use **Import SVG** instead. If a picture placed before you installed the add-in has already lost text, put the original file on the slide again.
-
-**To move or resize the whole figure**, click any object in it and choose **Combine to SVG**. Text and line widths then scale with the figure, which a `Ctrl+G` group does not do. Choose **Make Editable** to split it again at the new size.
+| **Language** | Sets the language of the add-in: same as PowerPoint, Chinese or English. It changes at once |
 
 | Default shortcut | Command |
 |---|---|
@@ -96,9 +105,15 @@ PowerPoint's own *Insert → Pictures* does not go through the add-in; use **Imp
 
 Pressing `Ctrl+Z` once after converting brings back the original SVG picture.
 
-The buttons are in Chinese when Office is in Chinese, and in English otherwise.
+**To move or resize the whole figure**, click any object in it and choose **Combine to SVG**. Text and line widths then scale with the figure, which a `Ctrl+G` group does not do. Choose **Make Editable** to split it again at the new size.
 
-Try it with the files in [`examples`](examples). They include a figure exported from Origin, public domain artwork, and a research figure and a flowchart with invented data. See [sources and licenses](examples/README.md).
+**Pasting and dragging go through the add-in too.** SVG files from draw.io, Mermaid and other programs contain things PowerPoint cannot read, so inserting them directly may lose text or shapes or turn parts black. With the add-in installed, `Ctrl+V`, the Paste button, **Paste SVG** in the right-click menu and dragging a file in all rewrite those parts first, with the same result as **Import SVG**.
+
+PowerPoint's own *Insert → Pictures* does not go through the add-in; use **Import SVG** instead. If a picture placed before you installed the add-in has already lost text, put the original file on the slide again.
+
+**Figures with many data points**, such as a scatter plot with thousands of dots: when a figure would become more than 1,000 objects, you are asked first. You can merge matching points into one object, which keeps PowerPoint responsive, leaves the look unchanged and lets you recolor a whole series at once. Or you can still split every point.
+
+Try it with the files in [`examples`](examples). They include figures made with Origin, draw.io, ECharts and Matplotlib, and public domain artwork. See [sources and licenses](examples/README.md).
 
 ## Build
 
@@ -111,7 +126,7 @@ Try it with the files in [`examples`](examples). They include a figure exported 
 | `src/Paint.cs` | Gradients, patterns, arrowheads, transparency and canvas size |
 | `src/Stroke.cs` | Outlines of lines whose width is not even |
 | `src/Outline.cs` | Reads SVG paths and transforms |
-| `src/Plain.cs`, `src/Html.cs` | Rewrite style sheets, CSS variables, HTML text and other things only browsers understand |
+| `src/Plain.cs`, `src/Html.cs` | Rewrite style sheets, CSS variables, HTML text, text in several languages and other things PowerPoint cannot read |
 | `src/Clip.cs`, `src/Crop.cs` | Clipping regions, and the visible part of images |
 | `src/Loose.cs` | Removes nested groups before converting, which makes it faster |
 | `src/Dots.cs`, `src/Merge.cs` | Merge matching data points |
@@ -125,7 +140,7 @@ Try it with the files in [`examples`](examples). They include a figure exported 
 | `src/Shortcuts.cs` | Shortcut keys and their settings window |
 | `src/Package.cs` | Reads the original SVG from the presentation and builds the temporary file used to apply fills |
 | `src/Confirm.cs` | Answers PowerPoint's confirmation box |
-| `src/Lang.cs` | Chinese and English interface text |
+| `src/Lang.cs` | Chinese and English interface text, and the language setting |
 | `src/Icons.cs`, `src/icons/` | Ribbon icons, drawn by `docs/brand/make_brand.py` |
 
 ## Reporting a problem
@@ -140,7 +155,7 @@ Not every SVG can be guaranteed to look 100% like the original after converting.
 
 The voice in the video was generated with the open source [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) model, and the music was synthesized for this project. Example artwork is credited in [`examples`](examples/README.md).
 
-The code was written with the help of Claude (Anthropic). This project is not affiliated with Microsoft, OriginLab or Adobe. Origin is graphing software from OriginLab; its name and icon belong to OriginLab and appear in the video only to show where the figure came from.
+The code was written with the help of Claude (Anthropic). This project is not affiliated with Microsoft, OriginLab, Adobe, draw.io or the makers of the other programs mentioned above. Origin is graphing software from OriginLab; its name and icon belong to OriginLab and appear in the video only to show where the figure came from. The names of the other programs belong to their owners.
 
 ## License
 

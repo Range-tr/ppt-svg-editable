@@ -41,6 +41,10 @@ ICONS = {
     "keys": f'<rect x="3" y="8" width="26" height="16.5" rx="3" stroke="{LINE}" stroke-width="1.8"/>'
             f'<path d="M8 13h.01M13.3 13h.01M18.7 13h.01M24 13h.01M8 19.6h.01M24 19.6h.01" stroke="{LINE}" stroke-width="2.8"/>'
             f'<path d="M12.6 19.6h6.8" stroke="{CORAL}" stroke-width="2.8"/>',
+    # globe
+    "lang": f'<circle cx="16" cy="16" r="12" stroke="{LINE}" stroke-width="1.8"/>'
+            f'<path d="M16 4c-3.6 3.4-5.4 7.4-5.4 12s1.8 8.6 5.4 12c3.6-3.4 5.4-7.4 5.4-12S19.6 7.4 16 4z" stroke="{CORAL}" stroke-width="1.8"/>'
+            f'<path d="M4.6 12h22.8M4.6 20h22.8" stroke="{LINE}" stroke-width="1.8"/>',
 }
 
 LOGO = '''<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1E2B4D"/><stop offset="1" stop-color="#0B1224"/></linearGradient>

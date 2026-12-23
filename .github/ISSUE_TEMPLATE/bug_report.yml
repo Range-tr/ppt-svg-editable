@@ -16,7 +16,7 @@ body:
     id: source
     attributes:
       label: Program that made the SVG / 导出 SVG 的软件
-      placeholder: Origin 2024, Matplotlib 3.9, Illustrator 2025
+      placeholder: Origin 2024, draw.io, Matplotlib 3.10, Illustrator 2026
   - type: input
     id: version
     attributes:

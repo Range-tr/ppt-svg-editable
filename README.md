@@ -8,11 +8,11 @@
 
 <p align="center"><b>简体中文</b> · <a href="README.en.md">English</a><br><br><a href="#安装">安装</a> · <a href="#使用">使用</a> · <a href="https://range-tr.github.io/ppt-svg-editable/">观看视频</a> · <a href="#反馈问题">反馈问题</a> · <a href="CONTRIBUTING.md">参与改进</a></p>
 
-PPT SVG Editable 是一个 PowerPoint 插件，让你直接在幻灯片里修改 SVG 图。无论是 Origin 绘图软件、Matplotlib、Illustrator、Inkscape、draw.io 等软件导出的图，还是从网上下载的 SVG 素材，都可以使用。它把 SVG 图片变成一个个独立的文字、线条和形状，并保持和原图一致的外观。
+PPT SVG Editable 是一个 PowerPoint 插件，让你直接在幻灯片里修改 SVG 图。粘贴一张 SVG，点一下按钮，它就变成一个个独立的文字、线条和形状，外观和原图保持一致。Origin 绘图软件、draw.io、Matplotlib、Illustrator、Inkscape 等软件导出的图，以及从网上下载的 SVG 素材，都可以使用。
 
-[![演示：转换并修改五张图，再把其中一张组合、缩放、重新拆开](docs/demo.webp)](https://range-tr.github.io/ppt-svg-editable/)
+[![演示：修改 Origin 曲线图、draw.io 流程图和几张插图，再展示 15 种软件导出的图](docs/demo.webp)](https://range-tr.github.io/ppt-svg-editable/)
 
-<p align="center"><a href="https://range-tr.github.io/ppt-svg-editable/"><b>观看有声版（69 秒，英文配音，中英字幕，点开就能播放）</b></a></p>
+<p align="center"><a href="https://range-tr.github.io/ppt-svg-editable/"><b>观看有声版（85 秒，英文配音，中英字幕，点开就能播放）</b></a></p>
 
 ## 用法一览
 
@@ -24,6 +24,20 @@ PPT SVG Editable 是一个 PowerPoint 插件，让你直接在幻灯片里修改
 
 全部操作都在你的电脑上完成。插件不联网，也不会改动原来的 SVG 文件。
 
+## draw.io 图也能直接编辑
+
+在 draw.io 里导出 SVG，粘贴到幻灯片，点“**转为可编辑**”，方框、箭头和文字就都能改了，不用回到 draw.io 重新导出。加粗、字号、颜色和居中都会保留，也不会出现 “Text is not SVG” 的提示。
+
+![同一张 draw.io 流程图：粘贴进来是一张图片，转换后有 72 个对象，其中一个改了名字，三个换了颜色](docs/images/drawio-zh.png)
+
+## 支持多种来源的图
+
+图表、流程图、示意图、公式、分子结构，甚至乐谱，都可以转换。下面 15 张图来自 15 种不同的软件，右下角是转换后可以单独编辑的对象数量。
+
+![15 种软件导出的图和各自的对象数量：Origin、Matplotlib、Plotly、ECharts、Vega-Lite、draw.io、Mermaid、Graphviz、Excalidraw、D3.js、Adobe Illustrator、Inkscape、MathJax、RDKit、abcjs](docs/images/sources-zh.png)
+
+PlantUML、ggplot2、gnuplot、LibreOffice、Tableau、QGIS、ChemDraw、TikZ 等软件导出的图也检查过。
+
 ## 和自带转换有什么不同
 
 PowerPoint 自带“转换为形状”，但转换后常常要花很多时间修补。本插件调用的是同一个转换功能，再把其中的错误改正过来。Origin 导出的图差别最大：自带转换会把文字放大好几倍，堆在一起。
@@ -34,14 +48,14 @@ PowerPoint 自带“转换为形状”，但转换后常常要花很多时间修
 |---|---|
 | 文字可能明显变小，或放大好几倍 | 字号和原图一致 |
 | 部分上标和下标颠倒 | 方向正确 |
+| draw.io、Mermaid 图里的文字丢掉加粗、颜色和居中，有的变成图片或黑块，有的直接消失 | 文字完整，样式不变，可以直接修改 |
+| 一个标签可能被拆成好几个文本框 | 首尾相接的碎片合并成一个文本框 |
+| `±`、`°`、`×` 等符号可能换成别的字体 | 和旁边的文字字体一致 |
 | 圆形渐变变成单一颜色，其他渐变被拉伸到错误的位置 | 颜色、方向和位置都和原图一致，仍是可以修改的 PowerPoint 渐变 |
 | 图案填充和箭头消失，整组的透明度丢失 | 都会保留 |
+| 裁剪掉的内容重新露出来，例如坐标轴以外的曲线、圆形窗口以外的照片 | 仍然按原图裁剪 |
 | 横竖粗细不同的线条变成一样粗 | 粗细变化和原图一致 |
 | 画布不从 0,0 开始的图会整体偏移，画布大小不是整数的图会略微放大，线条还会偏离最多约 0.5 磅 | 位置不变，图片旋转或翻转过也一样 |
-| `±`、`°`、`×` 等符号可能换成别的字体 | 和旁边的文字字体一致 |
-| 一个标签可能被拆成好几个文本框 | 首尾相接的碎片合并成一个文本框 |
-| draw.io、Mermaid 图里的文字变成图片或黑块，有的直接消失 | 文字完整，可以直接修改 |
-| 裁剪掉的内容重新露出来，例如坐标轴以外的曲线、圆形窗口以外的照片 | 仍然按原图裁剪 |
 | 所有内容套在多层组合里 | 每个对象都是独立的，已命名并选中 |
 | 每次都弹出确认窗口，图复杂时还会弹两次 | 自动确认（超过 6000 个形状时仍会询问） |
 
@@ -54,7 +68,9 @@ PowerPoint 自带“转换为形状”，但转换后常常要花很多时间修
 3. 在解压后的文件夹里双击 **`Install.cmd`**。
 4. 打开 PowerPoint，功能区会多出“**SVG 可编辑**”选项卡。
 
-安装脚本只会把一个 DLL 复制到 `%LOCALAPPDATA%\PptSvgEditable`，并为当前 Windows 用户注册。改过的快捷键保存在注册表 `HKEY_CURRENT_USER\Software\PptSvgEditable`。要全部卸载时，关闭 PowerPoint，双击 **`Uninstall.cmd`**。
+安装脚本只会把一个 DLL 复制到 `%LOCALAPPDATA%\PptSvgEditable`，并为当前 Windows 用户注册。改过的快捷键和界面语言保存在注册表 `HKEY_CURRENT_USER\Software\PptSvgEditable`。要全部卸载时，关闭 PowerPoint，双击 **`Uninstall.cmd`**。
+
+**更新到新版本**：关闭 PowerPoint，下载新版后再双击一次 `Install.cmd`，设置会保留。
 
 因为文件没有数字签名，Windows 可能提示发布者未知。这两个都是很短的文本文件，可以先用记事本打开查看。确认后选“**运行**”，或“**更多信息 → 仍要运行**”。
 
@@ -79,15 +95,8 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 | **组合为 SVG** | 把拆开的图重新组合成一张 SVG 图片。选中图里任意一个对象即可；选中多个对象时，只组合选中的部分 |
 | **选择同类** | 选中本页所有和当前对象同类的内容：文字按字号和颜色匹配，线条和形状按颜色和粗细匹配 |
 | **对象列表** | 打开 PowerPoint 的选择窗格，按名称列出每个对象 |
-| **快捷键** | 查看和修改快捷键 |
-
-**数据点很多的图**，例如几千个点的散点图，拆开后超过 1000 个对象时会先询问你：可以把同一种点合并成一个对象，这样不会卡顿，外观不变，还能一次改掉整组点的颜色；也可以仍然逐个拆分。
-
-**粘贴和拖入也会经过插件**。draw.io、Mermaid 等软件的 SVG 里有 PowerPoint 读不懂的内容，直接插入会缺字、变黑或丢掉图形。装好插件后，用 `Ctrl+V`、“粘贴”按钮、右键菜单里的“粘贴 SVG”放入，或者拖进来，插件都会先把这些内容换成 PowerPoint 认识的写法，效果和“**导入 SVG**”一样。
-
-PowerPoint 自己的“插入 → 图片”不经过插件，请改用“**导入 SVG**”。装插件之前就放进幻灯片的图，如果已经缺了文字，请重新放入一次原文件。
-
-**要移动或缩放整张图**，点一下图里任意一个对象，再点“**组合为 SVG**”。这样缩放时文字和线条粗细会一起变，用 `Ctrl+G` 组合则不会。需要修改时再点“**转为可编辑**”，会按新的大小重新拆开。
+| **设置快捷键** | 查看和修改快捷键 |
+| **语言** | 选择插件的界面语言：跟随 PowerPoint、中文或 English，选完立即生效 |
 
 | 默认快捷键 | 功能 |
 |---|---|
@@ -96,9 +105,15 @@ PowerPoint 自己的“插入 → 图片”不经过插件，请改用“**导�
 
 转换后按一次 `Ctrl+Z`，就能回到原来的 SVG 图片。
 
-Office 是中文界面时按钮显示中文，否则显示英文。
+**要移动或缩放整张图**，点一下图里任意一个对象，再点“**组合为 SVG**”。这样缩放时文字和线条粗细会一起变，用 `Ctrl+G` 组合则不会。需要修改时再点“**转为可编辑**”，会按新的大小重新拆开。
 
-可以用 [`examples`](examples) 里的文件试一试。有 Origin 导出的图、公有领域的插图，也有数据虚构的科研图和流程图，[来源和许可见这里](examples/README.md)。
+**粘贴和拖入也会经过插件**。draw.io、Mermaid 等软件的 SVG 里有 PowerPoint 读不懂的内容，直接插入会缺字、变黑或丢掉图形。装好插件后，用 `Ctrl+V`、“粘贴”按钮、右键菜单里的“粘贴 SVG”放入，或者拖进来，插件都会先把这些内容换成 PowerPoint 认识的写法，效果和“**导入 SVG**”一样。
+
+PowerPoint 自己的“插入 → 图片”不经过插件，请改用“**导入 SVG**”。装插件之前就放进幻灯片的图，如果已经缺了文字，请重新放入一次原文件。
+
+**数据点很多的图**，例如几千个点的散点图，拆开后超过 1000 个对象时会先询问你：可以把同一种点合并成一个对象，这样不会卡顿，外观不变，还能一次改掉整组点的颜色；也可以仍然逐个拆分。
+
+可以用 [`examples`](examples) 里的文件试一试。有 Origin、draw.io、ECharts 和 Matplotlib 生成的图，也有公有领域的插图，[来源和许可见这里](examples/README.md)。
 
 ## 编译
 
@@ -111,7 +126,7 @@ Office 是中文界面时按钮显示中文，否则显示英文。
 | `src/Paint.cs` | 渐变、图案、箭头、透明度和画布大小 |
 | `src/Stroke.cs` | 粗细不匀的线条的轮廓 |
 | `src/Outline.cs` | 读取 SVG 的路径和坐标变换 |
-| `src/Plain.cs`、`src/Html.cs` | 把样式表、CSS 变量、网页文字等只有浏览器认识的写法换成普通的写法 |
+| `src/Plain.cs`、`src/Html.cs` | 把样式表、CSS 变量、网页文字、多语言文字等 PowerPoint 读不懂的写法换成普通的写法 |
 | `src/Clip.cs`、`src/Crop.cs` | 裁剪区域，以及图片的显示范围 |
 | `src/Loose.cs` | 转换前去掉嵌套的组，加快转换 |
 | `src/Dots.cs`、`src/Merge.cs` | 合并同一种数据点 |
@@ -125,7 +140,7 @@ Office 是中文界面时按钮显示中文，否则显示英文。
 | `src/Shortcuts.cs` | 快捷键及其设置窗口 |
 | `src/Package.cs` | 从演示文稿里读取原始 SVG，并生成用来套用填充的临时文件 |
 | `src/Confirm.cs` | 代答 PowerPoint 的确认窗口 |
-| `src/Lang.cs` | 中英文界面文字 |
+| `src/Lang.cs` | 中英文界面文字和语言设置 |
 | `src/Icons.cs`、`src/icons/` | 功能区图标，由 `docs/brand/make_brand.py` 绘制 |
 
 ## 反馈问题
@@ -140,7 +155,7 @@ Office 是中文界面时按钮显示中文，否则显示英文。
 
 视频配音由开源语音模型 [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) 生成，配乐为本项目合成。示例插图的作者见 [`examples`](examples/README.md)。
 
-代码在 Claude（Anthropic）协助下编写。本项目与微软、OriginLab、Adobe 没有关联。Origin 是 OriginLab 公司的绘图软件，名称和图标归该公司所有，视频里出现只是为了说明图的来源。
+代码在 Claude（Anthropic）协助下编写。本项目与微软、OriginLab、Adobe、draw.io 以及上面提到的其他软件都没有关联。Origin 是 OriginLab 公司的绘图软件，名称和图标归该公司所有，视频里出现只是为了说明图的来源。其他软件的名称也归各自的所有者。
 
 ## 许可证
 

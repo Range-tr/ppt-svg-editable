@@ -1,0 +1,136 @@
+<svg width="860" height="480" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" baseProfile="full" viewBox="0 0 860 480">
+<rect width="860" height="480" x="0" y="0" fill="none"></rect>
+<path d="M60 436.5L800 436.5" fill="none" pointer-events="visible" stroke="#E0E6F1" class="zr0-cls-0"></path>
+<path d="M60 365.5L800 365.5" fill="none" pointer-events="visible" stroke="#E0E6F1" class="zr0-cls-0"></path>
+<path d="M60 295.5L800 295.5" fill="none" pointer-events="visible" stroke="#E0E6F1" class="zr0-cls-0"></path>
+<path d="M60 225.5L800 225.5" fill="none" pointer-events="visible" stroke="#E0E6F1" class="zr0-cls-0"></path>
+<path d="M60 154.5L800 154.5" fill="none" pointer-events="visible" stroke="#E0E6F1" class="zr0-cls-0"></path>
+<path d="M60 84.5L800 84.5" fill="none" pointer-events="visible" stroke="#E0E6F1" class="zr0-cls-0"></path>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Microsoft YaHei;" y="-6" transform="translate(60 69)" fill="#6E7079">Visitors</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Microsoft YaHei;" y="-6" transform="translate(800 69)" fill="#6E7079">Minutes</text>
+<path d="M60 436.5L800 436.5" fill="none" pointer-events="visible" stroke="#6E7079" stroke-linecap="round" class="zr0-cls-0"></path>
+<path d="M60.5 436L60.5 441" fill="none" pointer-events="visible" stroke="#6E7079" class="zr0-cls-0"></path>
+<path d="M121.5 436L121.5 441" fill="none" pointer-events="visible" stroke="#6E7079" class="zr0-cls-0"></path>
+<path d="M183.5 436L183.5 441" fill="none" pointer-events="visible" stroke="#6E7079" class="zr0-cls-0"></path>
+<path d="M245.5 436L245.5 441" fill="none" pointer-events="visible" stroke="#6E7079" class="zr0-cls-0"></path>
+<path d="M306.5 436L306.5 441" fill="none" pointer-events="visible" stroke="#6E7079" class="zr0-cls-0"></path>
+<path d="M368.5 436L368.5 441" fill="none" pointer-events="visible" stroke="#6E7079" class="zr0-cls-0"></path>
+<path d="M430.5 436L430.5 441" fill="none" pointer-events="visible" stroke="#6E7079" class="zr0-cls-0"></path>
+<path d="M491.5 436L491.5 441" fill="none" pointer-events="visible" stroke="#6E7079" class="zr0-cls-0"></path>
+<path d="M553.5 436L553.5 441" fill="none" pointer-events="visible" stroke="#6E7079" class="zr0-cls-0"></path>
+<path d="M615.5 436L615.5 441" fill="none" pointer-events="visible" stroke="#6E7079" class="zr0-cls-0"></path>
+<path d="M676.5 436L676.5 441" fill="none" pointer-events="visible" stroke="#6E7079" class="zr0-cls-0"></path>
+<path d="M738.5 436L738.5 441" fill="none" pointer-events="visible" stroke="#6E7079" class="zr0-cls-0"></path>
+<path d="M800.5 436L800.5 441" fill="none" pointer-events="visible" stroke="#6E7079" class="zr0-cls-0"></path>
+<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Microsoft YaHei;" transform="translate(52 436)" fill="#6E7079">0</text>
+<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Microsoft YaHei;" transform="translate(52 365.6)" fill="#6E7079">30</text>
+<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Microsoft YaHei;" transform="translate(52 295.2)" fill="#6E7079">60</text>
+<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Microsoft YaHei;" transform="translate(52 224.8)" fill="#6E7079">90</text>
+<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Microsoft YaHei;" transform="translate(52 154.4)" fill="#6E7079">120</text>
+<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Microsoft YaHei;" transform="translate(52 84)" fill="#6E7079">150</text>
+<text dominant-baseline="central" text-anchor="start" style="font-size:12px;font-family:Microsoft YaHei;" transform="translate(808 436)" fill="#6E7079">0</text>
+<text dominant-baseline="central" text-anchor="start" style="font-size:12px;font-family:Microsoft YaHei;" transform="translate(808 348)" fill="#6E7079">20</text>
+<text dominant-baseline="central" text-anchor="start" style="font-size:12px;font-family:Microsoft YaHei;" transform="translate(808 260)" fill="#6E7079">40</text>
+<text dominant-baseline="central" text-anchor="start" style="font-size:12px;font-family:Microsoft YaHei;" transform="translate(808 172)" fill="#6E7079">60</text>
+<text dominant-baseline="central" text-anchor="start" style="font-size:12px;font-family:Microsoft YaHei;" transform="translate(808 84)" fill="#6E7079">80</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Microsoft YaHei;" y="6" transform="translate(90.8333 444)" fill="#6E7079">8</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Microsoft YaHei;" y="6" transform="translate(152.5 444)" fill="#6E7079">9</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Microsoft YaHei;" y="6" transform="translate(214.1667 444)" fill="#6E7079">10</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Microsoft YaHei;" y="6" transform="translate(275.8333 444)" fill="#6E7079">11</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Microsoft YaHei;" y="6" transform="translate(337.5 444)" fill="#6E7079">12</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Microsoft YaHei;" y="6" transform="translate(399.1667 444)" fill="#6E7079">13</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Microsoft YaHei;" y="6" transform="translate(460.8333 444)" fill="#6E7079">14</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Microsoft YaHei;" y="6" transform="translate(522.5 444)" fill="#6E7079">15</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Microsoft YaHei;" y="6" transform="translate(584.1667 444)" fill="#6E7079">16</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Microsoft YaHei;" y="6" transform="translate(645.8333 444)" fill="#6E7079">17</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Microsoft YaHei;" y="6" transform="translate(707.5 444)" fill="#6E7079">18</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Microsoft YaHei;" y="6" transform="translate(769.1667 444)" fill="#6E7079">19</text>
+<path d="M72.3 337.4L84.8 337.4A4 4 0 0 1 88.8 341.4L88.8 436L68.3 436L68.3 341.4A4 4 0 0 1 72.3 337.4" fill="#5470c6" ecmeta_series_index="0" ecmeta_data_index="0" ecmeta_ssr_type="chart" class="zr0-cls-1"></path>
+<path d="M134 229.5L146.5 229.5A4 4 0 0 1 150.5 233.5L150.5 436L130 436L130 233.5A4 4 0 0 1 134 229.5" fill="#5470c6" ecmeta_series_index="0" ecmeta_data_index="1" ecmeta_ssr_type="chart" class="zr0-cls-1"></path>
+<path d="M195.7 285.8L208.1 285.8A4 4 0 0 1 212.1 289.8L212.1 436L191.7 436L191.7 289.8A4 4 0 0 1 195.7 285.8" fill="#5470c6" ecmeta_series_index="0" ecmeta_data_index="2" ecmeta_ssr_type="chart" class="zr0-cls-1"></path>
+<path d="M257.3 316.3L269.8 316.3A4 4 0 0 1 273.8 320.3L273.8 436L253.3 436L253.3 320.3A4 4 0 0 1 257.3 316.3" fill="#5470c6" ecmeta_series_index="0" ecmeta_data_index="3" ecmeta_ssr_type="chart" class="zr0-cls-1"></path>
+<path d="M319 154.4L331.5 154.4A4 4 0 0 1 335.5 158.4L335.5 436L315 436L315 158.4A4 4 0 0 1 319 154.4" fill="#5470c6" ecmeta_series_index="0" ecmeta_data_index="4" ecmeta_ssr_type="chart" class="zr0-cls-1"></path>
+<path d="M380.7 121.5L393.1 121.5A4 4 0 0 1 397.1 125.5L397.1 436L376.7 436L376.7 125.5A4 4 0 0 1 380.7 121.5" fill="#5470c6" ecmeta_series_index="0" ecmeta_data_index="5" ecmeta_ssr_type="chart" class="zr0-cls-1"></path>
+<path d="M442.3 271.7L454.8 271.7A4 4 0 0 1 458.8 275.7L458.8 436L438.3 436L438.3 275.7A4 4 0 0 1 442.3 271.7" fill="#5470c6" ecmeta_series_index="0" ecmeta_data_index="6" ecmeta_ssr_type="chart" class="zr0-cls-1"></path>
+<path d="M504 299.9L516.5 299.9A4 4 0 0 1 520.5 303.9L520.5 436L500 436L500 303.9A4 4 0 0 1 504 299.9" fill="#5470c6" ecmeta_series_index="0" ecmeta_data_index="7" ecmeta_ssr_type="chart" class="zr0-cls-1"></path>
+<path d="M565.7 281.1L578.1 281.1A4 4 0 0 1 582.1 285.1L582.1 436L561.7 436L561.7 285.1A4 4 0 0 1 565.7 281.1" fill="#5470c6" ecmeta_series_index="0" ecmeta_data_index="8" ecmeta_ssr_type="chart" class="zr0-cls-1"></path>
+<path d="M627.3 213.1L639.8 213.1A4 4 0 0 1 643.8 217.1L643.8 436L623.3 436L623.3 217.1A4 4 0 0 1 627.3 213.1" fill="#5470c6" ecmeta_series_index="0" ecmeta_data_index="9" ecmeta_ssr_type="chart" class="zr0-cls-1"></path>
+<path d="M689 177.9L701.5 177.9A4 4 0 0 1 705.5 181.9L705.5 436L685 436L685 181.9A4 4 0 0 1 689 177.9" fill="#5470c6" ecmeta_series_index="0" ecmeta_data_index="10" ecmeta_ssr_type="chart" class="zr0-cls-1"></path>
+<path d="M750.7 295.2L763.1 295.2A4 4 0 0 1 767.1 299.2L767.1 436L746.7 436L746.7 299.2A4 4 0 0 1 750.7 295.2" fill="#5470c6" ecmeta_series_index="0" ecmeta_data_index="11" ecmeta_ssr_type="chart" class="zr0-cls-1"></path>
+<path d="M96.9 393.8L109.3 393.8A4 4 0 0 1 113.3 397.8L113.3 436L92.9 436L92.9 397.8A4 4 0 0 1 96.9 393.8" fill="#91cc75" ecmeta_series_index="1" ecmeta_data_index="0" ecmeta_ssr_type="chart" class="zr0-cls-2"></path>
+<path d="M158.5 314L171 314A4 4 0 0 1 175 318L175 436L154.5 436L154.5 318A4 4 0 0 1 158.5 314" fill="#91cc75" ecmeta_series_index="1" ecmeta_data_index="1" ecmeta_ssr_type="chart" class="zr0-cls-2"></path>
+<path d="M220.2 210.7L232.7 210.7A4 4 0 0 1 236.7 214.7L236.7 436L216.2 436L216.2 214.7A4 4 0 0 1 220.2 210.7" fill="#91cc75" ecmeta_series_index="1" ecmeta_data_index="2" ecmeta_ssr_type="chart" class="zr0-cls-2"></path>
+<path d="M281.9 135.6L294.3 135.6A4 4 0 0 1 298.3 139.6L298.3 436L277.9 436L277.9 139.6A4 4 0 0 1 281.9 135.6" fill="#91cc75" ecmeta_series_index="1" ecmeta_data_index="3" ecmeta_ssr_type="chart" class="zr0-cls-2"></path>
+<path d="M343.5 105.1L356 105.1A4 4 0 0 1 360 109.1L360 436L339.5 436L339.5 109.1A4 4 0 0 1 343.5 105.1" fill="#91cc75" ecmeta_series_index="1" ecmeta_data_index="4" ecmeta_ssr_type="chart" class="zr0-cls-2"></path>
+<path d="M405.2 84L417.7 84A4 4 0 0 1 421.7 88L421.7 436L401.2 436L401.2 88A4 4 0 0 1 405.2 84" fill="#91cc75" ecmeta_series_index="1" ecmeta_data_index="5" ecmeta_ssr_type="chart" class="zr0-cls-2"></path>
+<path d="M466.9 109.8L479.3 109.8A4 4 0 0 1 483.3 113.8L483.3 436L462.9 436L462.9 113.8A4 4 0 0 1 466.9 109.8" fill="#91cc75" ecmeta_series_index="1" ecmeta_data_index="6" ecmeta_ssr_type="chart" class="zr0-cls-2"></path>
+<path d="M528.5 152.1L541 152.1A4 4 0 0 1 545 156.1L545 436L524.5 436L524.5 156.1A4 4 0 0 1 528.5 152.1" fill="#91cc75" ecmeta_series_index="1" ecmeta_data_index="7" ecmeta_ssr_type="chart" class="zr0-cls-2"></path>
+<path d="M590.2 206L602.7 206A4 4 0 0 1 606.7 210L606.7 436L586.2 436L586.2 210A4 4 0 0 1 590.2 206" fill="#91cc75" ecmeta_series_index="1" ecmeta_data_index="8" ecmeta_ssr_type="chart" class="zr0-cls-2"></path>
+<path d="M651.9 238.9L664.3 238.9A4 4 0 0 1 668.3 242.9L668.3 436L647.9 436L647.9 242.9A4 4 0 0 1 651.9 238.9" fill="#91cc75" ecmeta_series_index="1" ecmeta_data_index="9" ecmeta_ssr_type="chart" class="zr0-cls-2"></path>
+<path d="M713.5 290.5L726 290.5A4 4 0 0 1 730 294.5L730 436L709.5 436L709.5 294.5A4 4 0 0 1 713.5 290.5" fill="#91cc75" ecmeta_series_index="1" ecmeta_data_index="10" ecmeta_ssr_type="chart" class="zr0-cls-2"></path>
+<path d="M775.2 342.1L787.7 342.1A4 4 0 0 1 791.7 346.1L791.7 436L771.2 436L771.2 346.1A4 4 0 0 1 775.2 342.1" fill="#91cc75" ecmeta_series_index="1" ecmeta_data_index="11" ecmeta_ssr_type="chart" class="zr0-cls-2"></path>
+<g clip-path="url(#zr0-c0)">
+<path d="M90.8 374.4C90.8 374.4 125.8 373 152.5 356.8C187.5 335.6 180.3 323.8 214.2 299.6C241.9 279.8 244.6 283.3 275.8 268.8C306.2 254.7 305.7 252.6 337.5 242.4C367.4 232.8 368.9 237.8 399.2 229.2C430.6 220.2 429.4 207.2 460.8 207.2C491.1 207.2 493.5 209 522.5 220.4C555.2 233.2 554.9 235.7 584.2 255.6C616.5 277.5 611.9 285.8 645.8 304C673.6 318.8 676.7 312.8 707.5 321.6C738.3 330.4 769.2 339.2 769.2 339.2" fill="none" pointer-events="visible" stroke="#fac858" stroke-width="3" stroke-linejoin="bevel" class="zr0-cls-4"></path>
+</g>
+<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(4,0,0,4,90.8333,374.4)" fill="#fff" stroke="#fac858" stroke-width="0.5" ecmeta_series_index="2" ecmeta_data_index="0" ecmeta_ssr_type="chart" class="zr0-cls-5"></path>
+<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(4,0,0,4,152.5,356.8)" fill="#fff" stroke="#fac858" stroke-width="0.5" ecmeta_series_index="2" ecmeta_data_index="1" ecmeta_ssr_type="chart" class="zr0-cls-5"></path>
+<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(4,0,0,4,214.1667,299.6)" fill="#fff" stroke="#fac858" stroke-width="0.5" ecmeta_series_index="2" ecmeta_data_index="2" ecmeta_ssr_type="chart" class="zr0-cls-5"></path>
+<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(4,0,0,4,275.8333,268.8)" fill="#fff" stroke="#fac858" stroke-width="0.5" ecmeta_series_index="2" ecmeta_data_index="3" ecmeta_ssr_type="chart" class="zr0-cls-5"></path>
+<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(4,0,0,4,337.5,242.4)" fill="#fff" stroke="#fac858" stroke-width="0.5" ecmeta_series_index="2" ecmeta_data_index="4" ecmeta_ssr_type="chart" class="zr0-cls-5"></path>
+<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(4,0,0,4,399.1667,229.2)" fill="#fff" stroke="#fac858" stroke-width="0.5" ecmeta_series_index="2" ecmeta_data_index="5" ecmeta_ssr_type="chart" class="zr0-cls-5"></path>
+<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(4,0,0,4,460.8333,207.2)" fill="#fff" stroke="#fac858" stroke-width="0.5" ecmeta_series_index="2" ecmeta_data_index="6" ecmeta_ssr_type="chart" class="zr0-cls-5"></path>
+<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(4,0,0,4,522.5,220.4)" fill="#fff" stroke="#fac858" stroke-width="0.5" ecmeta_series_index="2" ecmeta_data_index="7" ecmeta_ssr_type="chart" class="zr0-cls-5"></path>
+<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(4,0,0,4,584.1667,255.6)" fill="#fff" stroke="#fac858" stroke-width="0.5" ecmeta_series_index="2" ecmeta_data_index="8" ecmeta_ssr_type="chart" class="zr0-cls-5"></path>
+<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(4,0,0,4,645.8333,304)" fill="#fff" stroke="#fac858" stroke-width="0.5" ecmeta_series_index="2" ecmeta_data_index="9" ecmeta_ssr_type="chart" class="zr0-cls-5"></path>
+<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(4,0,0,4,707.5,321.6)" fill="#fff" stroke="#fac858" stroke-width="0.5" ecmeta_series_index="2" ecmeta_data_index="10" ecmeta_ssr_type="chart" class="zr0-cls-5"></path>
+<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(4,0,0,4,769.1667,339.2)" fill="#fff" stroke="#fac858" stroke-width="0.5" ecmeta_series_index="2" ecmeta_data_index="11" ecmeta_ssr_type="chart" class="zr0-cls-5"></path>
+<path d="M-5 -5l300.7 0l0 24l-300.7 0Z" transform="translate(284.6611 45)" fill="rgb(0,0,0)" fill-opacity="0" stroke="#ccc" stroke-width="0" class="zr0-cls-0"></path>
+<path d="M3.5 0L21.5 0A3.5 3.5 0 0 1 25 3.5L25 10.5A3.5 3.5 0 0 1 21.5 14L3.5 14A3.5 3.5 0 0 1 0 10.5L0 3.5A3.5 3.5 0 0 1 3.5 0" transform="translate(284.6611 45)" fill="#5470c6" ecmeta_series_index="0" ecmeta_data_index="0" ecmeta_ssr_type="legend" ecmeta_silent="true" class="zr0-cls-0"></path>
+<text dominant-baseline="central" text-anchor="start" style="font-size:12px;font-family:Microsoft YaHei;" x="30" y="7" transform="translate(284.6611 45)" fill="#333">Weekday</text>
+<path d="M0 0l82.5 0l0 14l-82.5 0Z" transform="translate(284.6611 45)" fill="none" pointer-events="visible" ecmeta_series_index="0" ecmeta_data_index="0" ecmeta_ssr_type="legend" class="zr0-cls-6"></path>
+<path d="M3.5 0L21.5 0A3.5 3.5 0 0 1 25 3.5L25 10.5A3.5 3.5 0 0 1 21.5 14L3.5 14A3.5 3.5 0 0 1 0 10.5L0 3.5A3.5 3.5 0 0 1 3.5 0" transform="translate(377.2021 45)" fill="#91cc75" ecmeta_series_index="1" ecmeta_data_index="1" ecmeta_ssr_type="legend" ecmeta_silent="true" class="zr0-cls-0"></path>
+<text dominant-baseline="central" text-anchor="start" style="font-size:12px;font-family:Microsoft YaHei;" x="30" y="7" transform="translate(377.2021 45)" fill="#333">Weekend</text>
+<path d="M0 0l83.7 0l0 14l-83.7 0Z" transform="translate(377.2021 45)" fill="none" pointer-events="visible" ecmeta_series_index="1" ecmeta_data_index="1" ecmeta_ssr_type="legend" class="zr0-cls-6"></path>
+<path d="M0 7L25 7" transform="translate(471.874 45)" fill="#000" stroke="#fac858" stroke-width="2" stroke-linecap="butt" stroke-miterlimit="10" class="zr0-cls-0"></path>
+<path d="M18.1 7A5.6 5.6 0 1 1 18.1 6.4A5.6 5.6 0 0 1 18.1 7" transform="translate(471.874 45)" fill="#fff" stroke="#fac858" stroke-width="2" stroke-linecap="butt" stroke-miterlimit="10" class="zr0-cls-0"></path>
+<text dominant-baseline="central" text-anchor="start" style="font-size:12px;font-family:Microsoft YaHei;" xml:space="preserve" x="30" y="7" transform="translate(471.874 45)" fill="#333">Average stay</text>
+<path d="M-1 0.4l104.5 0l0 13.2l-104.5 0Z" transform="translate(471.874 45)" fill="none" pointer-events="visible" ecmeta_series_index="2" ecmeta_data_index="2" ecmeta_ssr_type="legend" class="zr0-cls-6"></path>
+<path d="M-77 -5l154 0l0 28l-154 0Z" transform="translate(430 13)" fill="rgb(0,0,0)" fill-opacity="0" stroke="#ccc" stroke-width="0" class="zr0-cls-0"></path>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:18px;font-family:Microsoft YaHei;font-weight:bold;" xml:space="preserve" y="9" transform="translate(430 13)" fill="#464646">Visitors by hour</text>
+<defs >
+<clipPath id="zr0-c0">
+<path d="M58 82.5l744 0l0 355l-744 0Z" fill="#000" class="zr0-cls-3"></path>
+</clipPath>
+</defs>
+<style ><![CDATA[
+.zr0-cls-0:hover {
+pointer-events:none;
+}
+.zr0-cls-1:hover {
+cursor:pointer;
+fill:rgba(92,123,217,1);
+}
+.zr0-cls-2:hover {
+cursor:pointer;
+fill:rgba(159,224,128,1);
+}
+.zr0-cls-3:hover {
+cursor:pointer;
+fill:rgba(0,0,0,1);
+}
+.zr0-cls-4:hover {
+cursor:pointer;
+}
+.zr0-cls-5:hover {
+cursor:pointer;
+fill:rgba(255,255,255,1);
+}
+.zr0-cls-6:hover {
+cursor:pointer;
+fill:rgba(0,0,0,0);
+}
+
+]]>
+
+</style>
+</svg>

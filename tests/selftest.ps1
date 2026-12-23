@@ -10,9 +10,9 @@ $cs='using System;using System.Drawing;using System.Drawing.Imaging;using System
 Add-Type -TypeDefinition $cs -ReferencedAssemblies System.Drawing
 # file, objects expected in Microsoft 365, largest accepted mean pixel difference (0-255)
 function Tool($name,$kind='GetProperty'){ [System.__ComObject].InvokeMember($name,$kind,$null,$tool,$null) } # late binding: the add-in has no type library
-$cases=@(@('origin-iv-curve',34),@('coffee-cup',17),@('coffee-shop',72),@('animal-cell',430),@('biology-figure',284),@('flowchart',128),@('..\tests\fills',44),@('..\tests\scatter',31),@('..\tests\drawio',24,'import'),@('..\tests\colors',11,'import'))
-# fills: gradients, patterns, arrows, opacity, uneven strokes, reused shapes, centered labels; scatter: 1500 points merged by kind; drawio: text written as HTML; colors: see-through colors, shadows, spaces and outlined text. import: through Import SVG, which must leave one picture
-# fills：渐变、图案、箭头、透明度、粗细不匀的线条、重复引用的图形、垂直居中的文字；scatter：1500 个点按种类合并；drawio：文字是网页内容；colors：半透明颜色、阴影、空格、带白边的文字。import：用“导入 SVG”打开，应当先得到一张完整的图片
+$cases=@(@('origin-iv-curve',34),@('coffee-cup',17),@('coffee-shop',72),@('animal-cell',430),@('biology-figure',284),@('flowchart',128),@('drawio-diagram',72,'import'),@('echarts-chart',96,'import'),@('matplotlib-contour',112),@('..\tests\fills',44),@('..\tests\scatter',31),@('..\tests\drawio',24,'import'),@('..\tests\colors',11,'import'),@('..\tests\sequence',63,'import'))
+# fills: gradients, patterns, arrows, opacity, uneven strokes, reused shapes, centered labels; scatter: 1500 points merged by kind; drawio: text written as HTML; colors: see-through colors, shadows, spaces and outlined text; sequence: a figure exactly at the top of the slide. import: through Import SVG, which must leave one picture; used where PowerPoint itself draws the file wrongly (echarts-chart: labels too high)
+# fills：渐变、图案、箭头、透明度、粗细不匀的线条、重复引用的图形、垂直居中的文字；scatter：1500 个点按种类合并；drawio：文字是网页内容；colors：半透明颜色、阴影、空格、带白边的文字；sequence：正好贴着页面上边的图。import：用“导入 SVG”打开，应当先得到一张完整的图片；用于 PowerPoint 自己显示就不对的文件（echarts-chart：标签偏高）
 $limit=9
 $tmp=Join-Path ([IO.Path]::GetTempPath()) ('pse-'+[Guid]::NewGuid().ToString('N')); [void](New-Item -ItemType Directory $tmp)
 $out=New-Object Collections.ArrayList; function Say($x){ [void]$out.Add($x); Write-Host $x }
@@ -36,6 +36,11 @@ try{
   }
   [void][System.__ComObject].InvokeMember('ManyObjects','SetProperty',$null,$tool,@(1)) # merge without asking / 直接合并，不询问
   $pres=$app.Presentations.Add(-1); $i=0
+  # a slide that already has a group: the imported picture must end up selected / 页面上已有组合时，导入的图片也应当被选中
+  $s=$pres.Slides.Add(1,12); 1..4 | ForEach-Object { [void]$s.Shapes.AddShape(1,40*$_,20,30,30) }; [void]$s.Shapes.Range([int[]](1..4)).Group(); $app.ActiveWindow.View.GotoSlide(1)
+  [void][System.__ComObject].InvokeMember('ImportFile','InvokeMethod',$null,$tool,@("$PSScriptRoot\colors.svg"))
+  $ok=$s.Shapes.Count -eq 2 -and $app.ActiveWindow.Selection.Type -eq 2 -and $app.ActiveWindow.Selection.ShapeRange(1).Id -eq $s.Shapes(2).Id; if(-not $ok){ $fail++ }
+  Say "$(if($ok){'PASS'}else{'FAIL'})  import next to a group"; $s.Delete()
   foreach($c in $cases){ $i++
     try{
       $s=$pres.Slides.Add($i,12); $file=[IO.Path]::GetFullPath("$PSScriptRoot\..\examples\$($c[0]).svg"); $app.ActiveWindow.View.GotoSlide($i)
@@ -43,6 +48,9 @@ try{
       $g.LockAspectRatio=-1; $k=[Math]::Min($pres.PageSetup.SlideWidth/$g.Width,$pres.PageSetup.SlideHeight/$g.Height)*.96; $g.Width=$g.Width*$k
       $g.Left=($pres.PageSetup.SlideWidth-$g.Width)/2; $g.Top=($pres.PageSetup.SlideHeight-$g.Height)/2
       $s.Export("$tmp\a$i.png",'PNG',1280,720)
+      # Import SVG must give one picture that looks the same / 用“导入 SVG”打开，应当是一张完整、一样的图片
+      if(-not $c[2]){ $q=$pres.Slides.Add($i+1,12); $app.ActiveWindow.View.GotoSlide($i+1); [void][System.__ComObject].InvokeMember('ImportFile','InvokeMethod',$null,$tool,@($file)); $pic=$q.Shapes(1); if($q.Shapes.Count -ne 1){ throw 'import' }
+        $pic.LockAspectRatio=0; foreach($m in "Width","Height","Left","Top"){ $pic.$m=1*$g.$m+0.0 }; $q.Export("$tmp\i$i.png",'PNG',1280,720); $d3=[Compare]::Diff("$tmp\a$i.png","$tmp\i$i.png"); $q.Delete(); $app.ActiveWindow.View.GotoSlide($i) }else{ $d3=0 }
       $app.StartNewUndoEntry(); $sec=Convert-Svg $g
       $n=$s.Shapes.Count; $s.Export("$tmp\b$i.png",'PNG',1280,720); $d=[Compare]::Diff("$tmp\a$i.png","$tmp\b$i.png")
       $ok=$n -gt 1 -and $d -le $limit
@@ -52,12 +60,12 @@ try{
       # combine to SVG, then split again / 组合为 SVG，再拆开
       $s.Shapes(1).Select(); [void](Tool CombineSelection InvokeMethod); $svg=$s.Shapes.Count -eq 1 -and $s.Shapes(1).Type -eq 28
       $s.Export("$tmp\c$i.png",'PNG',1280,720); $d2=[Compare]::Diff("$tmp\b$i.png","$tmp\c$i.png"); [void](Convert-Svg $s.Shapes(1)); $n2=$s.Shapes.Count
-      $ok=$ok -and $undo -and $svg -and $d2 -le $limit -and $n2 -ge $n*.95; if(-not $ok){$fail++}
-      Say ("{0}  {1,-16} objects {2,3} (reference {3,3})  difference {4:0.00}  {5:0.0} s  undo {6}  combined {7} {8:0.00}  split again {9}" -f $(if($ok){'PASS'}else{'FAIL'}),(Split-Path $c[0] -Leaf),$n,$c[1],$d,$sec,$undo,$svg,$d2,$n2)
+      $ok=$ok -and $d3 -le 1 -and $undo -and $svg -and $d2 -le $limit -and $n2 -ge $n*.95; if(-not $ok){$fail++}
+      Say ("{0}  {1,-16} objects {2,3} (reference {3,3})  import {10:0.00}  difference {4:0.00}  {5:0.0} s  undo {6}  combined {7} {8:0.00}  split again {9}" -f $(if($ok){'PASS'}else{'FAIL'}),(Split-Path $c[0] -Leaf),$n,$c[1],$d,$sec,$undo,$svg,$d2,$n2,$d3)
     }catch{ $fail++; Say "FAIL  $($c[0])  $($_.Exception.GetType().Name) 0x$('{0:X8}' -f $_.Exception.HResult)" }
   }
   $pres.Saved=-1; $pres.Close()
-  Say $(if($fail){"$fail of $($cases.Count) failed"}else{"All $($cases.Count) passed"})
+  Say $(if($fail){"$fail failed"}else{"All passed"})
 }finally{
   if($app.Presentations.Count -eq 0){ $app.Quit() }
   Remove-Item $tmp -Recurse -Force

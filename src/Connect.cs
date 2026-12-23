@@ -82,28 +82,77 @@ namespace PptSvgEditable
         public void OnStartupComplete(ref Array custom) { }
         public void OnBeginShutdown(ref Array custom) { Stop(); }
 
+        // 文字都由 OnLabel、OnTip、OnSupertip 提供，切换语言后马上生效
         public string GetCustomUI(string id)
         {
             return "<customUI xmlns='http://schemas.microsoft.com/office/2009/07/customui' onLoad='OnRibbon'><commands><command idMso='Paste' onAction='OnPaste'/><command idMso='PasteGalleryMini' getEnabled='OnOthers'/></commands><ribbon><tabs>"
-                + "<tab id='pseTab' label='" + Lang.Title + "'><group id='pseConvert' label='" + Lang.T("转换", "Convert") + "'>"
-                + Button("pseImport", "import", "OnImport", Lang.T("导入 SVG", "Import SVG"),
-                    Lang.T("选择 SVG 文件，作为一张完整的图片插入本页。直接粘贴或拖入 SVG 文件，效果相同。要修改时，选中图片再点“转为可编辑”。", "Pick SVG files and insert each as one picture. Pasting SVG files or dragging them in does the same. To change a picture, select it and choose Make Editable."))
-                + Button("pseMake", "make", "OnConvert", Lang.T("转为可编辑", "Make Editable"),
-                    Lang.T("转换选中的 SVG。如果已经用 PPT 自带的“转换为形状”转换过、文字变得很大，选中它再点击也可以修复。",
-                           "Convert the selected SVG. Also repairs text that became far too large after PowerPoint's own Convert to Shape."))
-                + Button("pseCombine", "combine", "OnCombine", Lang.T("组合为 SVG", "Combine to SVG"),
-                    Lang.T("把拆开的图重新组合成一张 SVG，方便整体移动和缩放，文字和线条会一起变。选中图里任意一个对象即可；选中多个对象时，只组合选中的部分。需要修改时再点“转为可编辑”。",
-                           "Turn the pieces back into one SVG picture, so that text and lines scale with it. Select any one object of the figure, or several objects to combine only those. Use Make Editable to split it again."))
-                + "</group><group id='pseSelect' label='" + Lang.T("选择", "Select") + "'>"
-                + Button("pseAlike", "similar", "OnAlike", Lang.T("选择同类", "Select Similar"),
-                    Lang.T("先选中一个对象再点击，选中本页所有同类对象。文字按字号和颜色匹配，线条和形状按颜色和粗细匹配。",
-                           "Select one object first. Text is matched by size and color; lines and shapes by color and weight."))
-                + Button("pseList", "list", "OnList", Lang.T("对象列表", "Object List"),
-                    Lang.T("列出本页全部对象，点名称即可选中，适合太小或重叠的对象。", "List every object on this slide; click a name to select it. Handy for tiny or overlapping objects."))
-                + "</group><group id='pseSettings' label='" + Lang.T("设置", "Settings") + "'>"
-                + Button("pseKeys", "keys", "OnKeys", Lang.T("快捷键", "Shortcuts"),
-                    Lang.T("查看和修改“转为可编辑”和“组合为 SVG”的快捷键。", "See and change the shortcuts for Make Editable and Combine to SVG."))
+                + "<tab id='pseTab' getLabel='OnLabel'><group id='pseConvert' getLabel='OnLabel'>"
+                + Button("pseImport", "import", "OnImport") + Button("pseMake", "make", "OnConvert") + Button("pseCombine", "combine", "OnCombine")
+                + "</group><group id='pseSelect' getLabel='OnLabel'>"
+                + Button("pseAlike", "similar", "OnAlike") + Button("pseList", "list", "OnList")
+                + "</group><group id='pseSettings' getLabel='OnLabel'>"
+                + Button("pseKeys", "keys", "OnKeys")
+                + "<menu id='pseLang' " + Look("lang") + ">" + Choice("pseLangAuto") + Choice("pseLangZh") + Choice("pseLangEn") + "</menu>"
                 + "</group></tab></tabs></ribbon>" + Menus() + "</customUI>";
+        }
+
+        static string Look(string icon) { return "size='large' tag='" + icon + "' getImage='OnImage' getLabel='OnLabel' getScreentip='OnTip' getSupertip='OnSupertip'"; }
+        static string Button(string id, string icon, string action) { return "<button id='" + id + "' " + Look(icon) + " onAction='" + action + "'/>"; }
+        static string Choice(string id) { return "<toggleButton id='" + id + "' getLabel='OnLabel' getPressed='OnLangNow' onAction='OnLang'/>"; }
+
+        public string OnLabel(Office.IRibbonControl c)
+        {
+            switch (c.Id)
+            {
+                case "pseTab": return Lang.Title;
+                case "pseConvert": return Lang.T("转换", "Convert");
+                case "pseSelect": return Lang.T("选择", "Select");
+                case "pseSettings": return Lang.T("设置", "Settings");
+                case "pseImport": return Lang.T("导入 SVG", "Import SVG");
+                case "pseMake": return Lang.T("转为可编辑", "Make Editable");
+                case "pseCombine": return Lang.T("组合为 SVG", "Combine to SVG");
+                case "pseAlike": return Lang.T("选择同类", "Select Similar");
+                case "pseList": return Lang.T("对象列表", "Object List");
+                case "pseKeys": return Lang.T("设置 快捷键", "Shortcuts");
+                case "pseLang": return Lang.T("语言 Language", "Language 语言"); // 两种文字都写上，看不懂当前语言时也能找到
+                case "pseLangAuto": return Lang.T("跟随 PowerPoint", "Same as PowerPoint");
+                case "pseLangZh": return "中文";
+                case "pseLangEn": return "English";
+            }
+            return Lang.T("粘贴 SVG", "Paste SVG"); // 各个右键菜单里的
+        }
+
+        // 提示的标题，写上当前的快捷键
+        public string OnTip(Office.IRibbonControl c)
+        {
+            int key = c.Id == "pseMake" ? Shortcuts.MakeEditable : c.Id == "pseCombine" ? Shortcuts.CombineToSvg : -1;
+            return OnLabel(c) + (key < 0 || shortcuts == null ? "" : " (" + shortcuts.Text(key) + ")");
+        }
+
+        public string OnSupertip(Office.IRibbonControl c)
+        {
+            switch (c.Id)
+            {
+                case "pseImport": return Lang.T("选择 SVG 文件，作为一张完整的图片插入本页。直接粘贴或拖入 SVG 文件，效果相同。要修改时，选中图片再点“转为可编辑”。",
+                    "Pick SVG files and insert each as one picture. Pasting SVG files or dragging them in does the same. To change a picture, select it and choose Make Editable.");
+                case "pseMake": return Lang.T("转换选中的 SVG。如果已经用 PPT 自带的“转换为形状”转换过、文字变得很大，选中它再点击也可以修复。",
+                    "Convert the selected SVG. Also repairs text that became far too large after PowerPoint's own Convert to Shape.");
+                case "pseCombine": return Lang.T("把拆开的图重新组合成一张 SVG，方便整体移动和缩放，文字和线条会一起变。选中图里任意一个对象即可；选中多个对象时，只组合选中的部分。需要修改时再点“转为可编辑”。",
+                    "Turn the pieces back into one SVG picture, so that text and lines scale with it. Select any one object of the figure, or several objects to combine only those. Use Make Editable to split it again.");
+                case "pseAlike": return Lang.T("先选中一个对象再点击，选中本页所有同类对象。文字按字号和颜色匹配，线条和形状按颜色和粗细匹配。",
+                    "Select one object first. Text is matched by size and color; lines and shapes by color and weight.");
+                case "pseList": return Lang.T("列出本页全部对象，点名称即可选中，适合太小或重叠的对象。", "List every object on this slide; click a name to select it. Handy for tiny or overlapping objects.");
+                case "pseKeys": return Lang.T("查看和修改“转为可编辑”和“组合为 SVG”的快捷键。", "See and change the shortcuts for Make Editable and Combine to SVG.");
+                case "pseLang": return Lang.T("选择这个插件的界面语言。默认和 PowerPoint 的界面语言一致。", "Choose the language of this add-in. By default it follows the language of PowerPoint.");
+            }
+            return "";
+        }
+
+        public bool OnLangNow(Office.IRibbonControl c) { return Lang.Choice == LangOf(c); }
+        static string LangOf(Office.IRibbonControl c) { return c.Id == "pseLangZh" ? "zh" : c.Id == "pseLangEn" ? "en" : ""; }
+        public void OnLang(Office.IRibbonControl c, bool pressed)
+        {
+            Guard(delegate { Lang.Set(app, LangOf(c)); if (ribbon != null) ribbon.Invalidate(); });
         }
 
         // 右键菜单：剪贴板里是 SVG 时，多一项“粘贴 SVG”，原来的粘贴选项变灰。
@@ -115,7 +164,7 @@ namespace PptSvgEditable
             foreach (string id in new string[] { "Frame", "Shape", "ShapeFreeform", "ShapeConnector", "Picture", "Graphic", "ObjectsGroup", "TextEdit", "Spell", "Table", "TableWhole", "3DModel" })
             {
                 try { app.CommandBars.GetVisibleMso("ContextMenu" + id); } catch (Exception) { continue; } // 这个版本的 PowerPoint 没有这种菜单。写进去会让整个选项卡加载失败
-                s += "<contextMenu idMso='ContextMenu" + id + "'><button id='psePaste" + id + "' insertBeforeMso='PasteGalleryMini' label='" + Lang.T("粘贴 SVG", "Paste SVG") + "' imageMso='Paste' getVisible='OnFiles' onAction='OnPasteHere'/></contextMenu>";
+                s += "<contextMenu idMso='ContextMenu" + id + "'><button id='psePaste" + id + "' insertBeforeMso='PasteGalleryMini' getLabel='OnLabel' imageMso='Paste' getVisible='OnFiles' onAction='OnPasteHere'/></contextMenu>";
             }
             return s == "" ? s : "<contextMenus>" + s + "</contextMenus>";
         }
@@ -166,20 +215,7 @@ namespace PptSvgEditable
             return did;
         }
 
-        // 提示里写上当前的快捷键
         public void OnRibbon(Office.IRibbonUI r) { ribbon = r; }
-        public string OnTip(Office.IRibbonControl c)
-        {
-            string name = c.Id == "pseMake" ? Lang.T("转为可编辑", "Make Editable") : Lang.T("组合为 SVG", "Combine to SVG");
-            return shortcuts == null ? name : name + " (" + shortcuts.Text(c.Id == "pseMake" ? Shortcuts.MakeEditable : Shortcuts.CombineToSvg) + ")";
-        }
-
-        static string Button(string id, string icon, string action, string label, string tip)
-        {
-            return "<button id='" + id + "' label='" + label + "' size='large' tag='" + icon + "' getImage='OnImage' onAction='" + action
-                + (id == "pseMake" || id == "pseCombine" ? "' getScreentip='OnTip" : "' screentip='" + label) + "' supertip='" + tip.Replace("'", "&apos;") + "'/>";
-        }
-
         public object OnImage(Office.IRibbonControl c) { return Icons.Get(c.Tag); }
 
         public void OnImport(Office.IRibbonControl c)
@@ -218,11 +254,11 @@ namespace PptSvgEditable
                 float k = Math.Min(ps.SlideWidth / g.Width, ps.SlideHeight / g.Height);
                 if (k < 1) g.Width = g.Width * k;
                 g.Left = (ps.SlideWidth - g.Width) / 2 + 12 * at.Count; g.Top = (ps.SlideHeight - g.Height) / 2 + 12 * at.Count; // 几张图错开一点，不会完全盖住
-                at.Add(g.ZOrderPosition);
+                at.Add(s.Shapes.Count); // 新放入的总在最后。不能用 ZOrderPosition：组合里的对象也占位置，和序号对不上
             }
             if (at.Count == 0) return;
-            FocusSlide(s);
-            s.Shapes.Range(at.ToArray()).Select(Office.MsoTriState.msoTrue);
+            try { FocusSlide(s); s.Shapes.Range(at.ToArray()).Select(Office.MsoTriState.msoTrue); }
+            catch (COMException ex) { Log(ex); } // 图片已经放好，没能选中也不必打扰用户
         }
 
         public void OnConvert(Office.IRibbonControl c)

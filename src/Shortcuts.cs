@@ -12,7 +12,7 @@ namespace PptSvgEditable
     sealed class Shortcuts : IDisposable
     {
         public const int MakeEditable = 0, CombineToSvg = 1, Count = 2, Paste = 2; // Paste：剪贴板里是 SVG 时的 Ctrl+V，不能修改
-        const string Store = @"Software\PptSvgEditable";
+        public const string Store = @"Software\PptSvgEditable";
         static readonly string[] Names = { "MakeEditable", "CombineToSvg" };
         static readonly Keys[] Defaults = { Keys.Control | Keys.Alt | Keys.U, Keys.Control | Keys.Alt | Keys.G };
 

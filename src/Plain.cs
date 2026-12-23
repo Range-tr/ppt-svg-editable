@@ -699,16 +699,24 @@ namespace PptSvgEditable
             foreach (XmlNode n in e.ChildNodes) if (n is XmlElement) kids.Add((XmlElement)n);
             if (kids.Count == 0) return;
             XmlElement first = null;
-            foreach (XmlElement k in kids)
-            {
-                string language = k.GetAttribute("systemLanguage");
-                if (language.Length > 0 && !(", " + language.ToLowerInvariant()).Contains(", en")) continue;
-                if (k.GetAttribute("requiredExtensions").Length > 0) continue;
-                if (k.LocalName == "foreignObject" && k.NamespaceURI == Svg && !Web(k, true)) continue; // 排不出来的网页内容用备用的图片或文字
-                first = k; break;
-            }
+            string mine = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+            foreach (XmlElement k in kids) if (Speaks(k, mine)) { first = k; break; } // 多语言的图，优先用界面语言的文字
+            if (first == null)
+                foreach (XmlElement k in kids)
+                {
+                    if (k.HasAttribute("systemLanguage") && !Speaks(k, "en")) continue;
+                    if (k.GetAttribute("requiredExtensions").Length > 0) continue;
+                    if (k.LocalName == "foreignObject" && k.NamespaceURI == Svg && !Web(k, true)) continue; // 排不出来的网页内容用备用的图片或文字
+                    first = k; break;
+                }
+            if (first != null) first.RemoveAttribute("systemLanguage"); // 已经选好了，留着的话 PowerPoint 会再按自己的语言判断一次
             foreach (XmlElement k in kids) if (k != first && k.ParentNode == e) e.RemoveChild(k);
             changed = true;
+        }
+
+        static bool Speaks(XmlElement e, string language)
+        {
+            return Regex.IsMatch(e.GetAttribute("systemLanguage"), @"(^|,)\s*" + language + @"\b", RegexOptions.IgnoreCase);
         }
 
         // 像素风格的小图（例如热图的每一格是一个像素）放大后会变模糊，先按格子放大。
