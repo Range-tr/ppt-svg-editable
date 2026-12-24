@@ -8,7 +8,9 @@
 
 <p align="center"><b>简体中文</b> · <a href="README.en.md">English</a><br><br><a href="#安装">安装</a> · <a href="#使用">使用</a> · <a href="https://range-tr.github.io/ppt-svg-editable/">观看视频</a> · <a href="#反馈问题">反馈问题</a> · <a href="CONTRIBUTING.md">参与改进</a></p>
 
-PPT SVG Editable 是一个 PowerPoint 插件，让你直接在幻灯片里修改 SVG 图。粘贴一张 SVG，点一下按钮，它就变成一个个独立的文字、线条和形状，外观和原图保持一致。Origin 绘图软件、draw.io、Matplotlib、Illustrator、Inkscape 等软件导出的图，以及从网上下载的 SVG 素材，都可以使用。
+PPT SVG Editable 是一个 PowerPoint 插件，让你直接在幻灯片里修改**已有的 SVG 图**。粘贴一张 SVG，点一下按钮，它就变成一个个独立的文字、线条和形状，外观和原图保持一致。Origin 绘图软件、draw.io、Matplotlib、Illustrator、Inkscape 等软件导出的图，以及从网上下载的 SVG 素材，都可以使用。
+
+> **它不是把图片转成 SVG 的工具。** Vectorizer 这类工具把 PNG、JPG 描成 SVG；本插件从 SVG 开始，把它变成 PowerPoint 里可以直接修改的对象。手里只有 PNG 或 JPG 时，可以先用那类工具转成 SVG，再粘贴进来，不过描出来的文字通常只是图形，不能当作文字改写。
 
 [![演示：修改 Origin 曲线图、draw.io 流程图和几张插图，再展示 15 种软件导出的图](docs/demo.webp)](https://range-tr.github.io/ppt-svg-editable/)
 
