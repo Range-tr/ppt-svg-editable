@@ -29,3 +29,23 @@ jobs:
           if($LASTEXITCODE){ throw 'git archive failed' }
           gh release create $tag dist\PptSvgEditable.dll $zip --title $version --notes-file notes.md
           if($LASTEXITCODE){ throw 'gh release create failed' }
+  # Tell people which file to download. Only the text on the page changes; the file names stay, "Check for Updates" needs them.
+  # 在发布页上写明该下载哪一个。只改显示的文字，文件名不变，“检查更新”要用
+  labels:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.assets[] | "\(.id) \(.name)"' | while read -r id name; do
+            case "$name" in
+              *.zip) label="${name}（安装包，下载这个 / Installer, download this）" ;;
+              *.dll) label="${name}（自动更新用，无需下载 / For automatic updates, no need to download）" ;;
+              *) continue ;;
+            esac
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$id" -f "label=$label" --jq '.name + " -> " + .label'
+          done
