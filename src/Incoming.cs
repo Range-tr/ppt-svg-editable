@@ -55,7 +55,7 @@ namespace PptSvgEditable
             if (files == null || files.Count == 0) return null;
             string[] r = new string[files.Count];
             files.CopyTo(r, 0);
-            foreach (string f in r) if (!f.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) || !File.Exists(f)) return null;
+            foreach (string f in r) if (!(f.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".svgz", StringComparison.OrdinalIgnoreCase)) || !File.Exists(f)) return null;
             return r;
         }
 

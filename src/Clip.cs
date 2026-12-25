@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Media;
 using System.Xml;
@@ -44,6 +45,7 @@ namespace PptSvgEditable
             if (local != null && space.Equals(last)) return;
             last = space;
             local = Move(Shape, space.Inverse());
+            local.Freeze(); // 认字时在另一个线程里算好的，后面还要用
             double k = Math.Sqrt(Math.Abs(space.Det));
             PathGeometry flat = local.GetFlattenedPathGeometry(tolerance / (k > 0 ? k : 1), ToleranceType.Absolute);
             edges = new List<double[]>();
@@ -76,6 +78,13 @@ namespace PptSvgEditable
             foreach (double[] e in edges)
                 if (Math.Max(e[0], e[2]) > l && Math.Min(e[0], e[2]) < r && Math.Max(e[1], e[3]) > t && Math.Min(e[1], e[3]) < b) return 0;
             return Inside((l + r) / 2, (t + b) / 2) ? 1 : -1;
+        }
+
+        /// <summary>整个包含另一个区域。只用于没有变换的矩形。</summary>
+        public bool Around(Region other)
+        {
+            Rect a = Shape.Bounds, b = other.Shape.Bounds;
+            return b.IsEmpty || a.Contains(b);
         }
 
         /// <summary>换成 space 里的折线，用来裁剪图片。box 是左、上、右、下。</summary>
@@ -130,6 +139,26 @@ namespace PptSvgEditable
                 Geometry g = Geometry.Combine(Geometry.Parse((evenOdd ? "F0" : "F1") + path), with, GeometryCombineMode.Intersect, null, close, ToleranceType.Absolute);
                 return g.IsEmpty() || g.GetArea() <= 0 ? "" : g.ToString(CultureInfo.InvariantCulture).TrimStart('F', '0', '1', ' ');
             });
+        }
+
+        /// <summary>有宽度的线条和区域求交，得到填充的形状。kept 是露出来的面积占多少。</summary>
+        public string Band(Affine space, string path, Pen pen, Stroke guard, out double kept, out double lost)
+        {
+            Enter(space);
+            Geometry with = local;
+            with.Freeze(); pen.Freeze();
+            double k = Math.Sqrt(Math.Abs(space.Det)), close = tolerance / (k > 0 ? k : 1), share = 1, gone = 0;
+            string r = guard.Run(delegate()
+            {
+                PathGeometry wide = Geometry.Parse("F1" + path).GetWidenedPathGeometry(pen, close, ToleranceType.Absolute);
+                double all = wide.GetArea();
+                Geometry g = Geometry.Combine(wide, with, GeometryCombineMode.Intersect, null, close, ToleranceType.Absolute);
+                double left = g.IsEmpty() ? 0 : g.GetArea();
+                share = all > 0 ? left / all : 1; gone = (all - left) * k * k;
+                return left <= 0 ? "" : g.ToString(CultureInfo.InvariantCulture).TrimStart('F', '0', '1', ' ');
+            });
+            kept = share; lost = gone;
+            return r;
         }
 
         /// <summary>线条只留下区域里面的部分。path 是 Outline 整理过的路径。没有剩下的返回空字符串。slack 同 Holds。</summary>
@@ -202,7 +231,7 @@ namespace PptSvgEditable
             return r;
         }
 
-        static double[] At(double[] p, double t)
+        internal static double[] At(double[] p, double t)
         {
             double u = 1 - t;
             if (p.Length == 4) return new double[] { u * p[0] + t * p[2], u * p[1] + t * p[3] };
@@ -211,7 +240,7 @@ namespace PptSvgEditable
         }
 
         // 取曲线的一段
-        static double[] Part(double[] p, double from, double to)
+        internal static double[] Part(double[] p, double from, double to)
         {
             if (from <= 0 && to >= 1) return p;
             double[] a = At(p, from), b = At(p, to);
@@ -234,8 +263,123 @@ namespace PptSvgEditable
 
         double Fine() { double[] v = Outline.Numbers(doc.DocumentElement.GetAttribute("viewBox")); return Math.Max(1e-6, (v.Length == 4 ? Math.Max(v[2], v[3]) : 1000) / 50000); } // 允许的误差
 
+        Region sheet; // 整张画布
+
+        // 画布在内容坐标里的范围
+        Rect Page()
+        {
+            XmlElement root = doc.DocumentElement;
+            double[] v = Outline.Numbers(root.GetAttribute("viewBox"));
+            double w, h;
+            page = new string[] { root.GetAttribute("viewBox"), root.GetAttribute("width"), root.GetAttribute("height"), root.GetAttribute("preserveAspectRatio") }; // Size 要用
+            Size(out w, out h);
+            if (v.Length != 4) return Number(page[1], 0) <= 0 || Number(page[2], 0) <= 0 || page[1].EndsWith("%") || page[2].EndsWith("%") ? Rect.Empty : new Rect(0, 0, w, h); // 没有写明大小
+            if (v[2] <= 0 || v[3] <= 0) return Rect.Empty;
+            if (w <= 0 || h <= 0 || Math.Abs(w * v[3] - h * v[2]) < 0.01 * h * v[2]) return new Rect(v[0], v[1], v[2], v[3]);
+            Affine back = Fit(v, w, h, root.GetAttribute("preserveAspectRatio")).Inverse(); // 比例不同时四周会留空
+            double[] a = back.At(0, 0), b = back.At(w, h);
+            return new Rect(new Point(a[0], a[1]), new Point(b[0], b[1]));
+        }
+
+        // 伸到画布外面的内容本来看不见，转换后却会露出来
+        Region Sheeted()
+        {
+            Rect r = Page();
+            return r.IsEmpty || r.Width <= 0 || r.Height <= 0 ? null : new Region(new RectangleGeometry(r), Fine());
+        }
+
+        // 铺满整页的不透明底色把它下面的内容全部盖住（例如动画图把每一帧叠在一起）。看不见的不用转换
+        void Bury()
+        {
+            Rect r = Page();
+            if (r.IsEmpty || r.Width <= 0 || r.Height <= 0) return;
+            r.Inflate(-0.001 * r.Width, -0.001 * r.Height);
+            XmlElement cover = null, root = doc.DocumentElement;
+            Covers(root, Affine.Identity, null, r, 0, ref cover);
+            if (cover == null) return;
+            List<XmlElement> gone = new List<XmlElement>();
+            for (XmlElement x = cover; x != root; x = (XmlElement)x.ParentNode)
+                for (XmlNode n = x.PreviousSibling; n != null; n = n.PreviousSibling)
+                    if (n is XmlElement && n.NamespaceURI == Svg && !Definition(n.LocalName)) gone.Add((XmlElement)n);
+            if (gone.Count == 0) return;
+            foreach (XmlElement e in gone) e.ParentNode.RemoveChild(e);
+            changed = true;
+            // 别处还要引用的，放进定义里
+            HashSet<string> used = new HashSet<string>();
+            Mentioned(root, used);
+            XmlElement defs = null;
+            for (int had = -1; had != gone.Count; )
+            {
+                had = gone.Count;
+                foreach (XmlElement e in gone.ToArray())
+                {
+                    bool needed = false;
+                    foreach (XmlAttribute a in e.SelectNodes("descendant-or-self::*/@id")) if (used.Contains(a.Value)) { needed = true; break; }
+                    if (!needed) continue;
+                    if (defs == null) { defs = doc.CreateElement("defs", Svg); root.InsertBefore(defs, root.FirstChild); }
+                    defs.AppendChild(e); gone.Remove(e); Mentioned(e, used);
+                }
+            }
+        }
+
+        static void Mentioned(XmlElement e, HashSet<string> used)
+        {
+            foreach (XmlAttribute a in e.SelectNodes("descendant-or-self::*/@*[contains(.,'#')]"))
+                if (a.LocalName == "href") used.Add(a.Value.TrimStart('#'));
+                else foreach (Match m in Regex.Matches(a.Value, @"url\(\s*['""]?#([^'"")]+)")) used.Add(m.Groups[1].Value.Trim());
+        }
+
+        // 找最后一个盖住整页的图形。by：引用它的 use
+        void Covers(XmlElement e, Affine space, XmlElement by, Rect r, int depth, ref XmlElement cover)
+        {
+            if (e.NamespaceURI != Svg || Definition(e.LocalName) || depth > 60 || Own(e, "display") == "none" || Number(Own(e, "opacity"), 1) < 1 || (Own(e, "mix-blend-mode") ?? "normal") != "normal") return;
+            if ((Own(e, "mask") ?? "none") != "none" || (Own(e, "filter") ?? "none") != "none") return;
+            Affine above = space;
+            space = space * Affine.Parse(e.GetAttribute("transform"));
+            string clip = Own(e, "clip-path") ?? "none";
+            if (clip != "none")
+            {
+                Region g = clip.Contains("#pse-") ? null : Limit(e, space, null);
+                if (g == null || g.Holds(Affine.Identity, r.Left, r.Top, r.Right, r.Bottom, 0) != 1) return;
+            }
+            switch (e.LocalName)
+            {
+                case "svg":
+                    if (e != doc.DocumentElement)
+                    {
+                        double[] port = Port(e), v = Outline.Numbers(e.GetAttribute("viewBox"));
+                        double w = e.HasAttribute("width") ? Unit(e.GetAttribute("width")) : port[0], h = e.HasAttribute("height") ? Unit(e.GetAttribute("height")) : port[1];
+                        space = space * Affine.Move(Unit(e.GetAttribute("x")), Unit(e.GetAttribute("y")));
+                        Rect box = Rect.Transform(new Rect(0, 0, Math.Max(0, w), Math.Max(0, h)), Flat(space));
+                        if (!box.Contains(r)) return;
+                        if (v.Length == 4 && v[2] > 0 && v[3] > 0) space = space * Fit(v, w, h, e.GetAttribute("preserveAspectRatio"));
+                    }
+                    goto case "g";
+                case "g": case "a":
+                    foreach (XmlNode n in e.ChildNodes) if (n is XmlElement) Covers((XmlElement)n, space, by, r, depth + 1, ref cover);
+                    return;
+                case "use":
+                    XmlElement target;
+                    string id = Link(e);
+                    if (id == null || !ids.TryGetValue(id, out target) || target.LocalName == "symbol" || target.LocalName == "svg") return;
+                    Covers(target, space * Affine.Move(Get(e, "x", 0), Get(e, "y", 0)), by ?? e, r, depth + 10, ref cover);
+                    return;
+                case "rect": case "path": case "polygon":
+                    string d = e.GetAttribute("d"), fill = by == null ? Style(e, "fill") ?? "black" : Own(e, "fill"), seen = Style(e, "visibility");
+                    if (seen == "hidden" || seen == "collapse" || d.Length > 400 || d.LastIndexOfAny(new char[] { 'M', 'm' }) > 0 && d.TrimStart().LastIndexOfAny(new char[] { 'M', 'm' }) > 0) return;
+                    if (fill == null || !Regex.IsMatch(fill, @"^(#([0-9a-f]{3}|[0-9a-f]{6})|rgb\([^,/]*,[^,/]*,[^,/]*\)|(?!none$|transparent$|currentcolor$|context|inherit$)[a-z]+)$", RegexOptions.IgnoreCase) || Number(Style(e, "fill-opacity"), 1) < 0.999) return;
+                    Outline o = Shape(e);
+                    if (o.Empty || Math.Abs(space.A * o.Width) + Math.Abs(space.C * o.Height) < 0.99 * r.Width || Math.Abs(space.B * o.Width) + Math.Abs(space.D * o.Height) < 0.99 * r.Height) return;
+                    foreach (XmlNode n in e.ChildNodes) if (n is XmlElement && n.LocalName.StartsWith("animate")) return;
+                    Geometry shape = Solid(e, above, 0);
+                    if (shape != null && new Region(shape, Fine()).Holds(Affine.Identity, r.Left, r.Top, r.Right, r.Bottom, 0) == 1) cover = by ?? e;
+                    return;
+            }
+        }
+
         // 元素自己的裁剪区域，再和上层的合在一起
-        Region Limit(XmlElement e, Affine space, Region above)
+        // look：只看一看，后面还要再算
+        Region Limit(XmlElement e, Affine space, Region above, bool look = false)
         {
             foreach (string name in new string[] { "clip-path", "mask" })
             {
@@ -243,7 +387,7 @@ namespace PptSvgEditable
                 if (v == null || !v.StartsWith("url(")) continue;
                 string id = v.Substring(4, Math.Max(0, v.IndexOf(')') - 4)).Trim('"', '\'', ' ', '#');
                 XmlElement clip;
-                if (id.StartsWith("pse-")) e.RemoveAttribute("clip-path"); // 自己加的，见 Flat
+                if (!look && id.StartsWith("pse-")) e.RemoveAttribute("clip-path"); // 自己加的，见 Flat
                 if (!ids.TryGetValue(id, out clip) || clip.LocalName != (name == "mask" ? "mask" : "clipPath")) continue;
                 bool box = clip.GetAttribute(name == "mask" ? "maskContentUnits" : "clipPathUnits") == "objectBoundingBox";
                 Affine at = space;
@@ -262,6 +406,7 @@ namespace PptSvgEditable
                     regions[key] = own;
                 }
                 if (own == null) continue;
+                if (above != null && above == sheet && sheet.Around(own)) above = null; // 本来就在画布里面
                 if (above != null)
                 {
                     key = "both" + own.GetHashCode() + "/" + above.GetHashCode();
@@ -278,21 +423,32 @@ namespace PptSvgEditable
         Region Area(XmlElement clip, Affine space, bool mask)
         {
             Geometry all = null;
+            if (mask)
+            {
+                foreach (XmlNode n in clip.ChildNodes) if (n is XmlElement && !Stencil((XmlElement)n, space, Own(clip, "mask-type") == "alpha", ref all, 0)) return null;
+                if (all == null) return null;
+                if (clip.GetAttribute("maskUnits") == "userSpaceOnUse" && clip.GetAttribute("maskContentUnits") != "objectBoundingBox")
+                {
+                    Rect range = Range(clip, "maskUnits", Rect.Empty);
+                    Geometry g = new RectangleGeometry(range.IsEmpty ? new Rect() : range, 0, 0, new MatrixTransform(Flat(space)));
+                    if (!Rect.Inflate(g.Bounds, 1e-3 * g.Bounds.Width, 1e-3 * g.Bounds.Height).Contains(all.Bounds)) all = Geometry.Combine(all, g, GeometryCombineMode.Intersect, null, Fine(), ToleranceType.Absolute);
+                }
+                return new Region(PathGeometry.CreateFromGeometry(all), Fine());
+            }
             foreach (XmlNode n in clip.ChildNodes)
             {
                 XmlElement e = n as XmlElement;
                 if (e == null || Definition(e.LocalName) || Own(e, "display") == "none") continue;
-                Geometry g = Solid(e, space * Affine.Parse(clip.GetAttribute("transform")), mask, 0);
+                Geometry g = Solid(e, space * Affine.Parse(clip.GetAttribute("transform")), 0);
                 if (g == null) return null;
                 all = all == null ? g : Geometry.Combine(all, g, GeometryCombineMode.Union, null, Fine(), ToleranceType.Absolute);
             }
-            return all == null ? (mask ? null : new Region(new PathGeometry(), Fine())) : new Region(PathGeometry.CreateFromGeometry(all), Fine());
+            return all == null ? new Region(new PathGeometry(), Fine()) : new Region(PathGeometry.CreateFromGeometry(all), Fine());
         }
 
-        Geometry Solid(XmlElement e, Affine space, bool mask, int depth)
+        Geometry Solid(XmlElement e, Affine space, int depth)
         {
             space = space * Affine.Parse(e.GetAttribute("transform"));
-            if (mask && (Number(Own(e, "opacity"), 1) < 1 || Own(e, "filter") != null)) return null;
             if (e.LocalName == "use" || e.LocalName == "g")
             {
                 if (depth > 5) return null;
@@ -301,32 +457,22 @@ namespace PptSvgEditable
                 if (e.LocalName == "use")
                 {
                     target = Untouched(Link(e));
-                    if (target == null) return null;
-                    return Solid(target, space * Affine.Move(Get(e, "x", 0), Get(e, "y", 0)), mask, depth + 1);
+                    if (target == null) return new PathGeometry(); // 引用的图形不存在，什么都露不出来
+                    return Solid(target, space * Affine.Move(Get(e, "x", 0), Get(e, "y", 0)), depth + 1);
                 }
                 foreach (XmlNode n in e.ChildNodes)
                 {
                     XmlElement c = n as XmlElement;
                     if (c == null || Definition(c.LocalName)) continue;
-                    Geometry g = Solid(c, space, mask, depth + 1);
+                    Geometry g = Solid(c, space, depth + 1);
                     if (g == null) return null;
                     all = all == null ? g : Geometry.Combine(all, g, GeometryCombineMode.Union, null, Fine(), ToleranceType.Absolute);
                 }
                 return all;
             }
-            if (!Drawn(e)) return null;
-            if (mask) // 蒙版只有纯白的部分完全显示；mask-type 为 alpha 时什么颜色都行
-            {
-                double alpha = Number(Style(e, "fill-opacity"), 1);
-                string fill = Style(e, "fill") ?? "black", stroke = Style(e, "stroke") ?? "none";
-                System.Drawing.Color c = Parse(fill, e, ref alpha);
-                XmlElement m = e;
-                while (m != null && m.LocalName != "mask") m = m.ParentNode as XmlElement;
-                bool white = c.R > 250 && c.G > 250 && c.B > 250, any = m != null && Own(m, "mask-type") == "alpha";
-                if (fill == "none" || fill.StartsWith("url") || stroke != "none" || alpha < 1 || !(white || any)) return null;
-            }
+            if (!Drawn(e)) return e.LocalName == "text" ? null : new PathGeometry(); // 图形和文字以外的不算
             string d = Edge(e);
-            Geometry shape = d.Length == 0 ? new PathGeometry() : Geometry.Parse(((Style(e, mask ? "fill-rule" : "clip-rule") ?? "nonzero") == "evenodd" ? "F0" : "F1") + d);
+            Geometry shape = d.Length == 0 ? new PathGeometry() : Geometry.Parse(((Style(e, "clip-rule") ?? "nonzero") == "evenodd" ? "F0" : "F1") + d);
             return PathGeometry.CreateFromGeometry(Region.Move(shape, space));
         }
 
@@ -344,6 +490,40 @@ namespace PptSvgEditable
             double weight = stroke == "none" ? 0 : Unit(Style(e, "stroke-width") ?? "1"), k = Math.Sqrt(Math.Abs(space.Det)), far = weight / 2;
             double l = shape.Left, t = shape.Top, r = l + shape.Width, b = t + shape.Height;
             int where = region.Holds(space, l, t, r, b, Math.Max(far, 0.01 / k));
+            // 粗的描边被裁掉一边（Figma 用它表示“描边在里面”）或者斜着切断：只裁中心线不对，换成填充的形状
+            double page = 50000 * Fine(), bold = weight * k;
+            if (region == sheet && (where > 0 || region.Holds(space, l, t, r, b, Math.Max(far, 200 * Fine() / k)) > 0)) return true; // 只伸出去一点点，保持原样
+            string look = Edge(e), band = null;
+            if (bold > page / 2500 && look.Length < 20000 && (Style(e, "stroke-dasharray") ?? "none") == "none" && region.Holds(space, l - far, t - far, r + far, b + far, 0) == 0 && (bold > page / 150 || look.IndexOf('Z') > 0))
+            {
+                double kept, lost;
+                band = region.Band(space, look, Nib(e, System.Windows.Media.Brushes.Black, weight), outliner, out kept, out lost);
+                if (band != null)
+                {
+                    string part = where > 0 ? look : region.Cut(space, look, Math.Max(far, 0.01 / k)); // 只裁中心线时露出来的面积
+                    double cut = part.Length == 0 ? 0 : Geometry.Parse(part).GetWidenedPathGeometry(Nib(e, System.Windows.Media.Brushes.Black, weight), Fine() / k, ToleranceType.Absolute).GetArea() * k * k;
+                    double whole = kept < 1 ? lost / (1 - kept) * kept : cut;
+                    if (!(look.IndexOf('Z') > 0 && cut > 1.4 * whole || bold > page / 150 && Math.Abs(cut - whole) > page * page / 3600)) band = null;
+                }
+            }
+            if (band != null)
+            {
+                changed = true;
+                if (fill != "none")
+                {
+                    string inner = region.Fill(space, look, Style(e, "fill-rule") == "evenodd", outliner);
+                    if (inner == null) inner = look;
+                    if (inner.Length > 0) { XmlElement x = Redraw(e, inner); SetStyle(x, "stroke", "none"); e.ParentNode.InsertBefore(x, e); }
+                }
+                if (band.Length > 0)
+                {
+                    XmlElement y = Redraw(e, band);
+                    SetStyle(y, "fill", stroke); SetStyle(y, "fill-opacity", Style(e, "stroke-opacity") ?? "1"); SetStyle(y, "fill-rule", "nonzero"); SetStyle(y, "stroke", "none");
+                    e.ParentNode.InsertBefore(y, e);
+                }
+                e.ParentNode.RemoveChild(e);
+                return false;
+            }
             if (where > 0) return true;
             if (where < 0 && region.Holds(space, l - far, t - far, r + far, b + far, 0) >= 0) return true; // 只有线条的边沿露出来
             if (where < 0) { e.ParentNode.RemoveChild(e); changed = true; return false; }
@@ -359,26 +539,110 @@ namespace PptSvgEditable
             if (!left && !drawn) { e.ParentNode.RemoveChild(e); return false; }
             if (left && drawn) // 填充和边线分开，边线在上面
             {
-                XmlElement x = Redraw(e, rest);
-                SetStyle(x, "stroke", "none");
-                e.ParentNode.InsertBefore(x, e);
+                XmlElement under = Redraw(e, rest);
+                SetStyle(under, "stroke", "none");
+                e.ParentNode.InsertBefore(under, e);
             }
-            XmlElement y = Redraw(e, drawn ? line : rest);
-            SetStyle(y, drawn ? "fill" : "stroke", "none");
-            e.ParentNode.InsertBefore(y, e);
+            XmlElement z = Redraw(e, drawn ? line : rest);
+            SetStyle(z, drawn ? "fill" : "stroke", "none");
+            e.ParentNode.InsertBefore(z, e);
             e.ParentNode.RemoveChild(e);
-            if (drawn) Finish(y, space);
+            if (drawn) Finish(z, space);
             return false;
+        }
+
+        // 只露出其中几个字的长句子（从论文里剪下来的插图常有），去掉看不见的字
+        void Shorten(XmlElement e, Affine space, Region region)
+        {
+            if (region == null || Math.Abs(space.Det) < 1e-12 || !Regex.IsMatch(Style(e, "writing-mode") ?? "h", "^(?:h|lr)") || (Style(e, "direction") ?? "ltr") != "ltr") return;
+            foreach (char c in e.InnerText) if (c >= 0x590 && c < 0x900 || c >= 0xFB1D && c < 0xFF00) return; // 从右往左写的
+            List<XmlText> runs = new List<XmlText>();
+            XmlElement at = null;
+            foreach (XmlElement s in e.SelectNodes("descendant-or-self::*"))
+            {
+                if (s.LocalName != "text" && s.LocalName != "tspan" || s.HasAttribute("dx") || s.HasAttribute("dy") || s.HasAttribute("rotate") || s.HasAttribute("textLength") || Own(s, "baseline-shift") != null) return;
+                if (s.HasAttribute("x") || s.HasAttribute("y")) { if (at != null) return; at = s; }
+                foreach (XmlNode n in s.ChildNodes) if (n is XmlText || n is XmlSignificantWhitespace) runs.Add(n as XmlText);
+            }
+            if (at == null || runs.Count == 0 || runs.Contains(null) || runs[0].ParentNode != at && runs[0].ParentNode.ParentNode != at) return;
+            double[] xs = Outline.Numbers(at.GetAttribute("x")), ys = Outline.Numbers(at.GetAttribute("y"));
+            if (xs.Length != 1 || ys.Length != 1) return;
+            double size = Size(e), x = xs[0], y = ys[0], now = 0, far;
+            bool blank = true;
+            List<double[]> spans = new List<double[]>(); // 每个字的起点、终点，是否看得见
+            foreach (XmlText t in runs)
+            {
+                XmlElement up = (XmlElement)t.ParentNode;
+                int face = Face(up);
+                double own = Size(up), gap = Unit(Style(up, "letter-spacing") ?? "0");
+                size = Math.Max(size, own);
+                if (t.Value.Length > 2000) return;
+                bool keep = Kept(up);
+                StringBuilder shown = new StringBuilder(); // 连续的空白只算一个
+                far = 0;
+                for (int i = 0; i < t.Value.Length; i++)
+                {
+                    bool gone = char.IsWhiteSpace(t.Value[i]) && t.Value[i] != '\u00A0';
+                    if (gone && blank && !keep) { spans.Add(new double[] { now + far, now + far, 0 }); continue; }
+                    blank = gone; shown.Append(gone ? ' ' : t.Value[i]);
+                    double wide = Measure(new Piece { Text = shown.ToString(), Family = Installed(Style(up, "font-family")), Size = own, Bold = (face & 1) != 0, Italic = (face & 2) != 0 }) + gap * shown.Length;
+                    spans.Add(new double[] { now + far, now + wide, 0 }); far = wide;
+                }
+                now += far;
+            }
+            string anchor = Style(e, "text-anchor") ?? "start";
+            double back = anchor == "end" ? now : anchor == "middle" ? now / 2 : 0;
+            int from = -1, to = -1, k = 0;
+            double hidden = 0;
+            foreach (double[] s in spans)
+            {
+                double edge = 0.3 * (s[1] - s[0]);
+                if (edge <= 0) { k++; continue; }
+                if (region.Holds(space, x - back + s[0] + edge, y - 0.55 * size, x - back + s[1] - edge, y - 0.1 * size, 0) >= 0) { if (from < 0) from = k; to = k; }
+                else hidden += s[1] - s[0];
+                k++;
+            }
+            if (from < 0) { e.ParentNode.RemoveChild(e); changed = true; return; } // 一个字也看不见
+            if (hidden < 2 * size) return; // 只差一点，保持完整
+            k = 0;
+            foreach (XmlText t in runs)
+            {
+                StringBuilder b = new StringBuilder();
+                foreach (char c in t.Value) { if (k >= from && k <= to) b.Append(c); k++; }
+                t.Value = b.ToString();
+            }
+            at.SetAttribute("x", Text(x - back + spans[from][0]));
+            if (anchor != "start") foreach (XmlElement s in e.SelectNodes("descendant-or-self::*")) if (s == e || Own(s, "text-anchor") != null) SetStyle(s, "text-anchor", "start");
+            foreach (XmlText t in runs) if (t.Value.Length == 0 && t.ParentNode != e && t.ParentNode != at) t.ParentNode.ParentNode.RemoveChild(t.ParentNode);
+            changed = true;
         }
 
         // 整段都在外面的文字去掉；露出一部分的保留，方便修改
         bool Outside(XmlElement e, Affine space, Region region)
         {
             if (region == null || Math.Abs(space.Det) < 1e-12) return false;
-            XmlElement at = e;
-            foreach (XmlElement s in e.SelectNodes(".//*[@x]")) if (!e.HasAttribute("x")) { at = s; break; }
-            double size = Size(e), far = size * (1 + e.InnerText.Trim().Length), x = Get(at, "x", 0), y = Get(at, "y", 0);
-            return region.Holds(space, x - far, y - 2 * size, x + far, y + 2 * size, 0) < 0;
+            double[] xs = { 0 }, ys = { 0 };
+            bool odd = (Style(e, "writing-mode") ?? "lr").IndexOf("lr") < 0 && (Style(e, "writing-mode") ?? "h")[0] != 'h' || (Style(e, "direction") ?? "ltr") != "ltr";
+            foreach (XmlElement s in e.SelectNodes("descendant-or-self::*[self::*[local-name()='text' or local-name()='tspan']]")) // 每一段有自己的位置
+            {
+                double[] a = Outline.Numbers(s.GetAttribute("x")), b = Outline.Numbers(s.GetAttribute("y"));
+                if (s != e && a.Length + b.Length == 0) continue;
+                if (a.Length > 0) xs = a;
+                if (b.Length > 0) ys = b;
+                string words = Regex.Replace(s.InnerText, "\\s+", " ").Trim();
+                if (words.Length == 0) continue;
+                double size = Size(s), gap = Math.Max(0, Unit(Style(s, "letter-spacing") ?? "0")), wide = 0, move = 0;
+                for (int i = Math.Min(xs.Length, words.Length) - 1; i < words.Length; i++) wide += gap + size * (words[i] < 0x2E80 ? 0.75 : 1.1);
+                foreach (XmlElement d in e.SelectNodes("descendant-or-self::*[@dx or @dy]")) foreach (string n in new string[] { "dx", "dy" }) foreach (double v in Outline.Numbers(d.GetAttribute(n))) move += Math.Abs(v) * (d.GetAttribute(n).EndsWith("em") ? size : 1);
+                string anchor = Style(s, "text-anchor") ?? "start";
+                double l = xs[0], r = xs[0], t = ys[0], u = ys[0], far = odd ? wide : 0;
+                foreach (double v in xs) { l = Math.Min(l, v); r = Math.Max(r, v); }
+                foreach (double v in ys) { t = Math.Min(t, v); u = Math.Max(u, v); }
+                l -= (anchor == "end" ? wide : anchor == "middle" ? wide / 2 : 0) + size / 2 + move + far;
+                r += (anchor == "start" ? wide : anchor == "middle" ? wide / 2 : 0) + size / 2 + move + far;
+                if (region.Holds(space, l, t - 1.2 * size - move - far, r, u + size / 2 + move + far, 0) >= 0) return false;
+            }
+            return true;
         }
 
         XmlElement Redraw(XmlElement e, string path)
@@ -388,7 +652,7 @@ namespace PptSvgEditable
                 switch (a.Name)
                 {
                     case "d": case "points": case "x": case "y": case "width": case "height": case "cx": case "cy": case "r": case "rx": case "ry": case "x1": case "x2": case "y1": case "y2": case "clip-path": case "mask": break;
-                    default: x.SetAttribute(a.LocalName, a.NamespaceURI, a.Value); break;
+                    default: if (a.Prefix != "xmlns" && a.Name != "xmlns") x.SetAttribute(a.LocalName, a.NamespaceURI, a.Value); break;
                 }
             x.SetAttribute("d", path);
             SetStyle(x, "fill-rule", "nonzero");
@@ -401,14 +665,15 @@ namespace PptSvgEditable
             if (e.ParentNode != null) Dashes(e);
         }
 
-        // use 引用的图形在区域以外时去掉，跨在边上时展开，才能裁剪
+        // use 引用的图形或图片在区域以外时去掉，跨在边上时展开，才能裁剪
         int Reach(XmlElement e, Affine space, Region region)
         {
             XmlElement target = Untouched(Link(e));
-            if (region == null || target == null || !Drawn(target)) return 1;
+            bool photo = target != null && target.LocalName == "image";
+            if (region == null || target == null || !Drawn(target) && !photo) return 1;
             Outline o = Shape(target);
-            if (o.Empty) return 1;
-            return region.Holds(space * Affine.Move(Get(e, "x", 0), Get(e, "y", 0)) * Affine.Parse(target.GetAttribute("transform")), o.Left, o.Top, o.Left + o.Width, o.Top + o.Height, 0);
+            if (o.Empty) return photo ? 0 : 1; // 省略了宽高的图片，展开以后再算
+            return region.Holds(space * Affine.Move(Get(e, "x", 0), Get(e, "y", 0)) * Affine.Parse(target.GetAttribute("transform")), o.Left, o.Top, o.Left + o.Width, o.Top + o.Height, photo ? Math.Max(o.Width, o.Height) / 1000 : 0);
         }
 
         // ---------- 百分比和嵌套的画布 ----------

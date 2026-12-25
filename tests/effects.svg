@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 480 270">
+<style>.turned{transform:rotate(30deg);transform-origin:420px 60px} /* a comment */ .label{font:bold 13px Arial;fill:#1D3557}</style>
+<defs>
+<filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="3" dy="4" stdDeviation="3" flood-opacity=".5"/></filter>
+<linearGradient id="fade"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
+<mask id="soft" maskUnits="userSpaceOnUse" x="150" y="30" width="100" height="70"><rect x="150" y="30" width="100" height="70" fill="url(#fade)"/></mask>
+<path id="curve" d="M30 200Q120 130 210 200"/>
+</defs>
+<rect x="30" y="30" width="90" height="60" rx="8" fill="#E63946" filter="url(#shadow)"/>
+<rect x="150" y="30" width="100" height="70" fill="#1D3557" mask="url(#soft)"/>
+<g style="isolation:isolate"><circle cx="300" cy="55" r="28" fill="#F4D35E"/><circle cx="330" cy="75" r="28" fill="#4EA8DE" style="mix-blend-mode:multiply"/></g>
+<rect class="turned" x="395" y="40" width="50" height="40" fill="#2A9D8F"/>
+<text class="label" fill="#1D3557"><textPath href="#curve" startOffset="50%" text-anchor="middle">text along a curve</textPath></text>
+<image x="260" y="130" width="60" height="60" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMTEiIGZpbGw9IiM0NTdCOUQiLz48cGF0aCBkPSJNNyAxMmw0IDQgNy04IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMi41Ii8+PC9zdmc+"/>
+<path d="M350 130h40v40h-40z z m10 10h20v20h-20z Z" fill="#6D597A" fill-rule="evenodd"/>
+<rect x="410" y="130" width="40" height="40" fill="none" stroke="#B56576" stroke-width="6"/>
+<text class="label" x="30" y="250">Everything after the double z is still here</text>
+</svg>

@@ -1,6 +1,8 @@
 // “转为可编辑”的反操作：把拆开的对象重新组合成一张 SVG 图片，方便整体移动和缩放。
 using System;
 using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -147,6 +149,8 @@ namespace PptSvgEditable
                 ((object)whole).GetType().InvokeMember("Export", System.Reflection.BindingFlags.InvokeMethod, null, whole, new object[] { tmp, 6 });
                 float[] c = Canvas(tmp);
                 if (gaps != null) Space(tmp, gaps);
+                Dashes(tmp);
+                Restore(tmp, slide);
                 PPT.Shape svg = slide.Shapes.AddPicture(tmp, Office.MsoTriState.msoFalse, Office.MsoTriState.msoTrue, 0, 0, -1, -1);
                 if (!Fixer.IsSvg(svg)) throw new InvalidOperationException(Lang.T("这个版本的 PowerPoint 不能导出 SVG。", "This version of PowerPoint cannot export SVG."));
                 svg.LockAspectRatio = Office.MsoTriState.msoFalse;
@@ -243,6 +247,92 @@ namespace PptSvgEditable
                 if (Math.Abs(gap) > 0.01f) ((XmlElement)n.ParentNode).SetAttribute("letter-spacing", (gap / 0.75f).ToString("0.###", CultureInfo.InvariantCulture));
             }
             File.WriteAllText(file, doc.OuterXml, new UTF8Encoding(false));
+        }
+
+        // 方头的虚线，PowerPoint 自己画的时候两头不伸出去，导出的 SVG 却写成要伸出去，空隙被盖住，变成实线
+        static void Dashes(string file)
+        {
+            string s = File.ReadAllText(file, Encoding.UTF8), r = Regex.Replace(s, "(<[a-z]+ [^<>]*?)stroke-linecap=\"square\" ([^<>]*?stroke-dasharray=\")", "$1$2");
+            if (r.Length != s.Length) File.WriteAllText(file, r, new UTF8Encoding(false));
+        }
+
+        // PowerPoint 导出时把不透明的图片都压缩成 JPEG，颜色会变，线条边上会有杂点，每组合一次就差一点。换回原来的图片
+        static void Restore(string file, PPT.Slide slide)
+        {
+            const string jpeg = "data:image/jpeg;base64,";
+            string s = File.ReadAllText(file, Encoding.UTF8);
+            if (!s.Contains(jpeg)) return;
+            List<byte[]> from = null;
+            List<Bitmap> small = new List<Bitmap>();
+            List<Size> sizes = new List<Size>();
+            try
+            {
+                from = Package.Pictures(slide);
+                if (from == null) return;
+                foreach (byte[] b in from) { Size size; small.Add(Reduced(b, out size)); sizes.Add(size); }
+                long room = 30000000;
+                string r = Regex.Replace(s, jpeg + "([^\"]+)", delegate(Match m)
+                {
+                    Size size;
+                    using (Bitmap now = Reduced(Convert.FromBase64String(m.Groups[1].Value), out size))
+                    {
+                        int best = -1;
+                        double least = 6; // 每个颜色平均相差多少（0–255）。调过亮度、颜色的图片和原来的不一样，不能换
+                        for (int i = 0; now != null && i < from.Count; i++)
+                        {
+                            if (small[i] == null || sizes[i] != size) continue;
+                            double d = Apart(now, small[i]);
+                            if (d < least) { least = d; best = i; }
+                        }
+                        if (best < 0 || from[best].Length > 7000000 || from[best].Length > room) return m.Value;
+                        string kind = Kind(from[best]);
+                        if (kind == null) return m.Value;
+                        room -= from[best].Length;
+                        return "data:image/" + kind + ";base64," + Convert.ToBase64String(from[best]);
+                    }
+                });
+                if (r != s) File.WriteAllText(file, r, new UTF8Encoding(false));
+            }
+            catch (Exception) { } // 换不了就用导出的，只是差一点
+            finally { foreach (Bitmap b in small) if (b != null) b.Dispose(); }
+        }
+
+        static string Kind(byte[] b)
+        {
+            if (b.Length < 4) return null;
+            return b[0] == 0x89 && b[1] == 'P' ? "png" : b[0] == 0xFF && b[1] == 0xD8 ? "jpeg" : null;
+        }
+
+        // 缩小后的样子，用来比较；读不出来时返回 null
+        static Bitmap Reduced(byte[] b, out Size size)
+        {
+            size = Size.Empty;
+            if (Kind(b) == null) return null;
+            try
+            {
+                using (Image i = Image.FromStream(new MemoryStream(b)))
+                {
+                    size = i.Size;
+                    if (Array.IndexOf(i.PropertyIdList, 0x0112) >= 0) return null; // 照片里记着要转多少度，换回去方向会不对
+                    Bitmap r = new Bitmap(48, 48, PixelFormat.Format24bppRgb);
+                    using (Graphics g = Graphics.FromImage(r))
+                    {
+                        g.Clear(Color.White);
+                        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBilinear;
+                        g.DrawImage(i, new Rectangle(0, 0, 48, 48), 0, 0, i.Width, i.Height, GraphicsUnit.Pixel);
+                    }
+                    return r;
+                }
+            }
+            catch (ArgumentException) { return null; }
+        }
+
+        static double Apart(Bitmap a, Bitmap b)
+        {
+            double d = 0;
+            for (int y = 0; y < 48; y++)
+                for (int x = 0; x < 48; x++) { Color p = a.GetPixel(x, y), q = b.GetPixel(x, y); d += Math.Abs(p.R - q.R) + Math.Abs(p.G - q.G) + Math.Abs(p.B - q.B); }
+            return d / (48 * 48 * 3);
         }
 
         // 画布在页面上的位置和大小（磅）。导出的文件以像素为单位，1 像素 = 0.75 磅。

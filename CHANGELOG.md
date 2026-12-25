@@ -1,5 +1,33 @@
 # Changelog / 更新记录
 
+## 1.2.0
+
+- Letters that a figure keeps only as outlines, common in figures from papers and PDF files, are recognized: each word or line becomes one text box you can retype, also when a whole word is a single shape. If the font is not on your computer, the closest one is used / 只剩轮廓的字母（论文和 PDF 里的图很常见）会被认成文字，每个词或每一行是一个可以改写的文本框；整个词连成一个图形时也可以。电脑上没有原来的字体时，用最接近的字体
+- Text that a program placed letter by letter becomes one text box per line / 软件逐个字母摆放的文字，每一行合成一个文本框
+- Check for Updates on the ribbon looks for a new version and installs it / 功能区新增“检查更新”，有新版本时可以直接安装
+- Shadows, blurs, glows, masks and blend modes, also when written as CSS filter effects, look like the original; only these effects become pictures, the rest stays editable / 阴影、模糊、发光、蒙版和混合模式（包括用 CSS 写的滤镜效果）与原图一致；只有这些效果会变成图片，其他部分仍可编辑
+- Figures with thousands of objects convert several times faster / 有几千个对象的图，转换速度快了几倍
+- Font sizes are taken from the file instead of being measured, so they are exact, and figures with a lot of text convert faster / 字号直接取自文件，不再靠测量，结果准确，文字多的图也转换得更快
+- SVG files made from a PDF, and other files written with very large numbers, can be converted; they used to fail / 由 PDF 转成的 SVG，以及其他数字写得很大的文件，现在可以转换，以前会失败
+- SVG icons embedded in a figure, common in cloud architecture diagrams, are shown and can be edited / 嵌在图里的 SVG 图标（云架构图里很常见）能正常显示，也可以编辑
+- A PNG or JPG traced into a single path is split into its parts, with each word, box and line as one object / 由 PNG、JPG 描成、整张图只有一条路径的 SVG，会拆成一个个词、方框和线条，可以单独选中
+- Vertical text stays vertical text with the right size and place / 竖排文字转换后仍是竖排文字，大小和位置正确
+- Ring charts and progress rings drawn with dashed lines look right / 用虚线画成的环形图和进度环能正确显示
+- Parts that lie outside the page of the figure, or outside a clipped area, no longer appear after converting / 伸到画布或裁剪区域外面的部分，转换后不再露出来
+- Pictures a figure only links to are included when they are in the same folder / 图里只写了文件名的图片，放在同一个文件夹时会一起导入
+- Text along a curve, slanted text, and shapes moved or rotated by CSS end up in the right place / 沿曲线排列的文字、斜切出来的斜体字，以及用 CSS 移动或旋转的图形，位置都正确
+- Figures no longer stop halfway or lose shapes because of unusual but valid paths and sizes / 图里有不常见的路径或尺寸写法时，不再只显示一半或缺少图形
+- Fonts that are not on your computer are replaced by the closest installed one, with the spacing adjusted to fit / 电脑上没有的字体，换成最接近的已安装字体，并调整间距
+- Overlapping parts of one shape stay filled instead of becoming holes / 同一个图形里互相重叠的部分保持填充，不再变成空洞
+- Dashed lines with round or square ends keep their dash length and gaps, also after Combine to SVG / 圆头、方头虚线的长度和间隔与原图一致，组合为 SVG 之后也一样
+- Pictures inside a figure keep their exact colors and sharpness, however often you combine and split it / 图里的图片反复组合、拆开后，颜色和清晰度都不变
+- Splitting a combined figure again keeps thin lines and flipped or rotated shapes exactly in place / 组合后再次拆开，细线以及翻转、旋转过的图形位置不变
+- Stroke outlines drawn only inside a shape, as in Figma, keep their width / 只画在形状内侧的描边（Figma 常见）粗细不变
+- Emoji keep their color, size and place, also when the figure sets the position of every letter / 表情符号的颜色、大小和位置与原图一致，逐字定位的文字里也一样
+- Layers completely hidden under a full-page background, for example the frames of an animated figure, are left out, so these figures convert quickly / 被整页底色完全盖住的内容（例如动画图里叠在一起的每一帧）不再转换，这类图转换得很快
+- Compressed .svgz files can be imported / 可以导入压缩过的 .svgz 文件
+- Files that are not quite valid, for example copied from a web page, cut off, or saved in GBK, are repaired when importing / 写法不规范的文件（例如从网页复制的、没有下载完整的、用 GBK 编码保存的），导入时会自动修好
+
 ## 1.1.0
 
 - Language setting on the ribbon: same as PowerPoint, Chinese or English / 功能区可以设置界面语言：跟随 PowerPoint、中文或 English

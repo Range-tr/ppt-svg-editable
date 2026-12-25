@@ -73,6 +73,26 @@ namespace PptSvgEditable
             });
         }
 
+        /// <summary>当前页用到的全部图片（PNG、JPG 等），一个字节也没有改过。</summary>
+        public static List<byte[]> Pictures(PPT.Slide slide)
+        {
+            return Read<List<byte[]>>(slide, delegate(ZipArchive z, string part)
+            {
+                List<byte[]> r = new List<byte[]>();
+                HashSet<string> had = new HashSet<string>();
+                int i = part.LastIndexOf('/') + 1;
+                foreach (XmlElement e in Load(z, part.Substring(0, i) + "_rels/" + part.Substring(i) + ".rels").SelectNodes("//*[contains(@Type,'/image')][not(@TargetMode='External')]"))
+                {
+                    string at = new Uri(new Uri("http://x/" + part), e.GetAttribute("Target")).AbsolutePath.TrimStart('/');
+                    ZipArchiveEntry file = z.GetEntry(at);
+                    if (file == null || !had.Add(at) || at.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) || at.EndsWith("mf", StringComparison.OrdinalIgnoreCase)) continue; // emf、wmf 是矢量图
+                    using (Stream s = file.Open())
+                    using (MemoryStream m = new MemoryStream()) { s.CopyTo(m); r.Add(m.ToArray()); }
+                }
+                return r;
+            });
+        }
+
         /// <summary>当前页在文件里的内容。有些格式（例如渐变的圆心）接口读不到，只能这样取。</summary>
         public static XmlDocument SlideXml(PPT.Slide slide) { return Read<XmlDocument>(slide, Load); }
 

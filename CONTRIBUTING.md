@@ -17,3 +17,8 @@ The code uses C# 5, so it builds with the compiler included in Windows.
 
 Only add artwork you may share, and list its source in `examples/README.md`.
 只添加允许公开分享的图，并在 `examples/README.md` 里注明来源。
+
+## Publishing a version / 发布新版本
+
+1. Raise `AssemblyFileVersion` in `src/Connect.cs`, run `build.ps1`, and add a section with the same number to `CHANGELOG.md`. / 修改 `src/Connect.cs` 里的 `AssemblyFileVersion`，运行 `build.ps1`，并在 `CHANGELOG.md` 里写好同一个版本号的更新内容。
+2. Commit, then push a tag such as `v1.2.0`. The release is created automatically, and *Check for Updates* offers it from then on. / 提交后推送标签，例如 `v1.2.0`。发布页会自动生成，之后用户点“检查更新”就能看到。

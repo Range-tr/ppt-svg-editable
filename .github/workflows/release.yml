@@ -1,0 +1,31 @@
+# Pushing a version tag (for example v1.2.0) publishes a release. "Check for Updates" in the add-in reads the latest one.
+# 推送版本标签（例如 v1.2.0）就会发布一个版本，插件里的“检查更新”读取最新的发布版本。
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check, pack and publish
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $tag=$env:GITHUB_REF_NAME; $version=$tag.TrimStart('v')
+          $built=(Get-Item dist\PptSvgEditable.dll).VersionInfo.FileVersion
+          if($built -ne "$version.0"){ throw "dist\PptSvgEditable.dll is $built, the tag is $tag. Build again before tagging." }
+          $m=[regex]::Match((Get-Content CHANGELOG.md -Raw -Encoding UTF8),"(?s)## $([regex]::Escape($version))\r?\n(.*?)(?=\n## |$)")
+          if(-not $m.Success){ throw "CHANGELOG.md has no section $version" }
+          [IO.File]::WriteAllText("$PWD\notes.md",$m.Groups[1].Value.Trim(),(New-Object Text.UTF8Encoding $false))
+          $zip="ppt-svg-editable-$version.zip"
+          git archive --format=zip --prefix="ppt-svg-editable-$version/" -o $zip HEAD Install.cmd Uninstall.cmd install.ps1 uninstall.ps1 tools dist README.md README.en.md LICENSE CHANGELOG.md examples
+          if($LASTEXITCODE){ throw 'git archive failed' }
+          gh release create $tag dist\PptSvgEditable.dll $zip --title $version --notes-file notes.md
+          if($LASTEXITCODE){ throw 'gh release create failed' }

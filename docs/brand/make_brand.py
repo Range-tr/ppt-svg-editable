@@ -45,6 +45,9 @@ ICONS = {
     "lang": f'<circle cx="16" cy="16" r="12" stroke="{LINE}" stroke-width="1.8"/>'
             f'<path d="M16 4c-3.6 3.4-5.4 7.4-5.4 12s1.8 8.6 5.4 12c3.6-3.4 5.4-7.4 5.4-12S19.6 7.4 16 4z" stroke="{CORAL}" stroke-width="1.8"/>'
             f'<path d="M4.6 12h22.8M4.6 20h22.8" stroke="{LINE}" stroke-width="1.8"/>',
+    # round arrow with a download arrow inside
+    "update": f'<path d="M27.2 18.6A11.5 11.5 0 1 1 24.6 8.4" stroke="{LINE}" stroke-width="1.8"/><path d="M25.4 3.4v5.6h-5.6" stroke="{LINE}" stroke-width="1.8"/>'
+              f'<path d="M16 10.6v9.8M11.8 16.4l4.2 4.2 4.2-4.2" stroke="{CORAL}" stroke-width="2.3"/>',
 }
 
 LOGO = '''<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1E2B4D"/><stop offset="1" stop-color="#0B1224"/></linearGradient>

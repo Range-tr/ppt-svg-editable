@@ -60,7 +60,7 @@ namespace PptSvgEditable
         }
 
         // PowerPoint 里的窗口没有启用系统的新样式，默认按钮很旧，所以自己画边框
-        static void Flat(Button b, bool first)
+        internal static void Flat(Button b, bool first)
         {
             b.FlatStyle = FlatStyle.Flat; b.UseVisualStyleBackColor = false; b.BackColor = first ? Color.FromArgb(235, 243, 252) : SystemColors.Window;
             b.FlatAppearance.BorderColor = first ? Color.FromArgb(0, 103, 192) : Color.FromArgb(200, 200, 200);

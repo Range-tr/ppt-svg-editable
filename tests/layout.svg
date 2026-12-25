@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 640 360" width="640" height="360" font-family="Arial">
+  <defs>
+    <!-- the contents of a pattern start at its x and y -->
+    <linearGradient id="heat" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#203a8f"/><stop offset="0.5" stop-color="#2bb3a3"/><stop offset="1" stop-color="#f6d743"/></linearGradient>
+    <pattern id="scale" x="590" y="40" width="20" height="130" patternUnits="userSpaceOnUse"><rect width="20" height="130" fill="url(#heat)"/></pattern>
+    <clipPath id="label"><rect x="476" y="300" width="62" height="26"/></clipPath>
+    <!-- never used, but PowerPoint refuses to convert a picture that contains it -->
+    <filter id="unused"><feConvolveMatrix order="4" kernelMatrix="1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1"/></filter>
+  </defs>
+  <rect width="640" height="360" fill="#fff"/>
+  <!-- vertical text -->
+  <g font-size="20" writing-mode="vertical-rl">
+    <text x="40" y="30" font-family="Microsoft YaHei" fill="#b3261e">实验结果（一）</text>
+    <text x="80" y="30">Vertical text</text>
+    <text x="120" y="30" font-family="SimSun">第一行<tspan x="146" y="30">第二行</tspan></text>
+  </g>
+  <!-- rings drawn as dashes -->
+  <g fill="none" stroke-width="18">
+    <circle cx="240" cy="90" r="50" stroke="#d1495b" stroke-dasharray="40 60" stroke-dashoffset="25" pathLength="100"/>
+    <circle cx="240" cy="90" r="50" stroke="#66a182" stroke-dasharray="35 65" stroke-dashoffset="-15" pathLength="100"/>
+    <circle cx="240" cy="90" r="50" stroke="#2e4057" stroke-dasharray="25 75" stroke-dashoffset="50" pathLength="100"/>
+    <circle cx="380" cy="90" r="45" stroke="#ddd" stroke-width="10"/>
+    <circle cx="380" cy="90" r="45" stroke="#1e88e5" stroke-width="10" stroke-linecap="round" stroke-dasharray="282.74" stroke-dashoffset="84.8" transform="rotate(-90 380 90)"/>
+  </g>
+  <text x="380" y="97" font-size="20" text-anchor="middle">70%</text>
+  <!-- a color bar -->
+  <rect x="590" y="40" width="20" height="130" fill="url(#scale)" stroke="#333"/>
+  <text x="585" y="46" font-size="12" text-anchor="end">1</text><text x="585" y="174" font-size="12" text-anchor="end">0</text>
+  <!-- slanted text on the side of a box -->
+  <g transform="translate(60 250)" stroke="#555"><path d="M0 0L90 45V105L0 60Z" fill="#cfe8fc"/><path d="M90 45L180 0V60L90 105Z" fill="#9fcdf2"/><path d="M0 0L90-45 180 0 90 45Z" fill="#e8f4fe"/></g>
+  <text transform="matrix(0.894 0.447 0 1 72 295)" font-size="20">Front</text>
+  <text transform="matrix(0.894 -0.447 0 1 162 334)" font-size="20">Side</text>
+  <!-- cut off at the edge of the page -->
+  <circle cx="320" cy="360" r="60" fill="#f4a259"/><rect x="560" y="280" width="160" height="50" fill="#8cb369" stroke="#333" stroke-width="2"/>
+  <!-- only one word of the sentence shows -->
+  <g clip-path="url(#label)"><text x="330" y="320" font-size="20">one word that is visible and more</text></g>
+  <!-- too small to see, some equation editors hide the source text like this -->
+  <text x="10" y="350" font-size="0.000001">\frac{hidden}{source}</text>
+</svg>

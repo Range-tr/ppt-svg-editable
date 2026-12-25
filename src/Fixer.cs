@@ -16,14 +16,36 @@ namespace PptSvgEditable
 
         /// <summary>刚转换出来的形状：逐段计算比例（SVG 内部可能有嵌套缩放），并还原上下标。</summary>
         /// <param name="restyle">改字的粗细等格式。文字框会跟着变宽变窄，所以要在量好尺寸以后做。</param>
-        public static int FixConverted(List<PPT.Shape> shapes, Action<List<PPT.Shape>> restyle)
+        /// <param name="known">原图里的字号。知道的直接用，又准又快，不知道的（0）才量文字框的宽度推算。</param>
+        public static int FixConverted(List<PPT.Shape> shapes, Action<List<PPT.Shape>> restyle, Func<List<PPT.Shape>, float[]> known)
         {
-            List<PPT.Shape> texts = Texts(shapes);
+            List<PPT.Shape> all = Texts(shapes), texts = new List<PPT.Shape>();
+            float[] size = known == null ? new float[all.Count] : known(all);
             List<float[]> boxes = new List<float[]>();
             List<float> ratios = new List<float>(), own = new List<float>();
-            foreach (PPT.Shape s in texts) boxes.Add(Box(s));
-            if (restyle != null) restyle(texts);
-            UseOwnFontForSymbols(texts, true);
+            List<float[]> whole = new List<float[]>();
+            foreach (PPT.Shape s in all) whole.Add(Box(s));
+            if (restyle != null) restyle(all);
+            UseOwnFontForSymbols(all, true);
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (size[i] > 0)
+                {
+                    PPT.Shape s = all[i];
+                    Office.Font2 f = s.TextFrame2.TextRange.get_Characters(1, 1).Font;
+                    float now = f.Size, ml = s.TextFrame.MarginLeft, mt = s.TextFrame.MarginTop, mr = s.TextFrame.MarginRight, mb = s.TextFrame.MarginBottom;
+                    if (Math.Abs(f.BaselineOffset) > 0.0001f) now /= Script;
+                    if (now > 0)
+                    {
+                        Rescale(s, whole[i], size[i] / now, true);
+                        float want = whole[i][2] - ml - mr, have = s.Width;
+                        if (want > 3 && !Down(s) && have > 0 && Math.Abs(have / want - 1) > 0.15f && !HasSpacing(s) && !Wide(s.TextFrame2.TextRange.Text)) // 对错了，还是按宽度
+                            Rescale(s, new float[] { whole[i][0] + ml, whole[i][1] + mt, want, whole[i][3] - mt - mb }, want / have * Autofit, false);
+                        continue;
+                    }
+                }
+                texts.Add(all[i]); boxes.Add(whole[i]);
+            }
             for (int i = 0; i < texts.Count; i++)
             {
                 PPT.Shape s = texts[i];
@@ -204,7 +226,8 @@ namespace PptSvgEditable
         static float[] Metrics(Office.Font2 f, string text)
         {
             string name = f.Name;
-            if (text.Length > 0 && text[0] >= 0x2E80 && !string.IsNullOrEmpty(f.NameFarEast)) name = f.NameFarEast;
+            if (text.Length > 0 && text[0] >= 0x2E80 && !(text[0] >= 0xD835 && text[0] <= 0xD83E) && !string.IsNullOrEmpty(f.NameFarEast)) name = f.NameFarEast; // 表情符号不算汉字
+            if (name == "Cambria Math") name = "Cambria"; // 它给出的行高有好几倍，PowerPoint 并不采用
             try
             {
                 using (FontFamily ff = new FontFamily(name))
@@ -258,12 +281,16 @@ namespace PptSvgEditable
         }
 
         // 转换后框宽是正确的，字号却没有缩放。让文本框按当前字号重新排版，两个宽度之比就是缩放比例。
+        // 竖排的文字，长度是框的高
+        static bool Down(PPT.Shape s) { return s.TextFrame.Orientation != Office.MsoTextOrientation.msoTextOrientationHorizontal; }
+
         static float Ratio(PPT.Shape s, float[] box)
         {
             PPT.TextFrame tf = s.TextFrame;
             tf.AutoSize = PPT.PpAutoSize.ppAutoSizeNone;
             tf.AutoSize = PPT.PpAutoSize.ppAutoSizeShapeToFitText;
-            float m = tf.MarginLeft + tf.MarginRight, want = box[2] - m, have = s.Width - m;
+            bool down = Down(s);
+            float m = down ? tf.MarginTop + tf.MarginBottom : tf.MarginLeft + tf.MarginRight, want = box[down ? 3 : 2] - m, have = (down ? s.Height : s.Width) - m;
             return want > 0 && have > 0 ? want / have * Autofit : 0;
         }
 

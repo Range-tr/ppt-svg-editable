@@ -41,6 +41,14 @@ namespace PptSvgEditable
                     edge = region.Lines(space, out box);
                     part = new double[] { Math.Max(part[0], box[0]), Math.Max(part[1], box[1]), Math.Min(part[2], box[2]), Math.Min(part[3], box[3]) };
                     if (part[2] <= part[0] || part[3] <= part[1]) { e.ParentNode.RemoveChild(e); changed = true; return false; }
+                    if (edge.Count == 1 && Straight(edge[0], box)) // 矩形的，切掉外面就行。像素很小时按整个像素切，图片不会变模糊
+                    {
+                        edge = null;
+                        double px = full[2] / size.Width, py = full[3] / size.Height;
+                        if (Math.Max(px, py) * Math.Sqrt(Math.Abs(space.Det)) < 25 * Fine())
+                            part = new double[] { full[0] + Math.Floor((part[0] - full[0]) / px + 0.05) * px, full[1] + Math.Floor((part[1] - full[1]) / py + 0.05) * py,
+                                full[0] + Math.Ceiling((part[2] - full[0]) / px - 0.05) * px, full[1] + Math.Ceiling((part[3] - full[1]) / py - 0.05) * py };
+                    }
                 }
             }
             double pw = part[2] - part[0], ph = part[3] - part[1];
@@ -48,7 +56,7 @@ namespace PptSvgEditable
             if (!same && !Picture(e, delegate(Bitmap from)
             {
                 // 保持原来的精细程度；小图放大一些，斜的边缘才平滑
-                double dx = size.Width / full[2], dy = size.Height / full[3], big = Math.Max(pw * dx, ph * dy), up = big > 3000 ? 3000 / big : edge != null ? Math.Max(1, Math.Min(8, Math.Floor(1200 / big))) : 1;
+                double dx = size.Width / full[2], dy = size.Height / full[3], big = Math.Max(pw * dx, ph * dy), up = big > 3000 ? 3000 / big : edge == null && Even((part[0] - full[0]) * dx, (part[1] - full[1]) * dy, pw * dx, ph * dy) ? 1 : Math.Max(1, Math.Min(8, Math.Floor((edge != null ? 1200 : 600) / big)));
                 int tw = Math.Max(1, (int)Math.Round(pw * dx * up)), th = Math.Max(1, (int)Math.Round(ph * dy * up));
                 return Cut(from, tw, th, new RectangleF((float)((part[0] - full[0]) * dx), (float)((part[1] - full[1]) * dy), (float)(pw * dx), (float)(ph * dy)), edge, part);
             })) return true;
@@ -56,6 +64,21 @@ namespace PptSvgEditable
             e.SetAttribute("x", Text(part[0])); e.SetAttribute("y", Text(part[1])); e.SetAttribute("width", Text(pw)); e.SetAttribute("height", Text(ph));
             e.SetAttribute("preserveAspectRatio", "none");
             changed = true;
+            return true;
+        }
+
+        // 正好在像素的边界上，不用放大
+        static bool Even(params double[] at)
+        {
+            foreach (double v in at) if (Math.Abs(v - Math.Round(v)) > 0.05) return false;
+            return true;
+        }
+
+        static bool Straight(PointF[] at, double[] box)
+        {
+            if (at.Length != 4) return false;
+            foreach (PointF p in at)
+                if (Math.Min(Math.Abs(p.X - box[0]), Math.Abs(p.X - box[2])) > (box[2] - box[0]) / 10000 || Math.Min(Math.Abs(p.Y - box[1]), Math.Abs(p.Y - box[3])) > (box[3] - box[1]) / 10000) return false;
             return true;
         }
 

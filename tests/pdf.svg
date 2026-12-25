@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written the way PDF converters do: huge numbers scaled down 12,700 times, reused letters and pictures. / 模仿 PDF 转换工具的写法：很大的数字再缩小 12700 倍，字母和图片重复引用。 -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="560pt" height="315pt" viewBox="0 0 560 315" version="1.1">
+<defs>
+<g>
+<symbol overflow="visible" id="glyph0-0"><path style="stroke:none;" d="M 0 0 L 0 -20 L 9 -20 C 17 -20 17 -8 9 -8 L 4 -8 L 4 0 Z M 4 -11.5 L 8.5 -11.5 C 12 -11.5 12 -16.5 8.5 -16.5 L 4 -16.5 Z"/></symbol>
+<symbol overflow="visible" id="glyph0-1"><path style="stroke:none;" d="M 0 0 L 0 -20 L 7 -20 C 20 -20 20 0 7 0 Z M 4 -3.5 L 7 -3.5 C 14.5 -3.5 14.5 -16.5 7 -16.5 L 4 -16.5 Z"/></symbol>
+<symbol overflow="visible" id="glyph0-2"><path style="stroke:none;" d="M 0 0 L 0 -20 L 13 -20 L 13 -16.5 L 4 -16.5 L 4 -12 L 12 -12 L 12 -8.5 L 4 -8.5 L 4 0 Z"/></symbol>
+</g>
+<image id="image0" width="120" height="120" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAAB4CAIAAAC2BqGFAAAB20lEQVR42u3cu07CUACA4da4eRkM6rMpMY4OxFQ33wKqiw4SL1xewF1MHBSeREkMEZx1YJE4SKEQ9Hx/zkJCafLzpxx6Thqf3HUjzJ7lmIM5iWZa0YqGohWtaCha0VC0ohUNRSsaila0oqFoRUPRilZ00BxvJ99fll/SWZwlLt8Hut3gaNTvTyq5Go8rreBEJ1vJ+G9OX/PRvRRHUVAjk+Xht5LPqU8fAir6cDOZ7MCzbqroccfEloff0JRnN+sY+9csVvQYo1RIphRdKiSK/gNR+2eYRfQ0x54//v9Zx8FGktdHXbylil7oqF2j53SZVrSi/1fRQcyjq718bgxVe6l5tHm0C/Tw2KunUO7e7a9PNZu+fk+tGS56zlEUxTfPAd2P3lubMOrbvvvRWUZtIl+1fprD2Wvt4NYMi6sZuq4P8pkaxvV2oKvgu7/pbgxyXQVvdEJ/usHOyojx5sds9nU0Ox4jEdmpZO8dFK1oRUPRioaiFa1oKFrRULSiFQ1FKxqKVrSioWhFI4voy1aRhXmIjj5JIJpoEE000SCaaBBNNNEgmmgQTTTRIJpoEE000SCaaBBNNNEgmmgQTTTRIJpoEE000SCaaBBNNNEgmmgQTTTRIJpoEL1YfAFEnXvlU1qSBwAAAABJRU5ErkJggg=="/>
+<clipPath id="clip0"><path d="M 30 90 L 170 90 L 170 170 L 30 170 Z"/></clipPath>
+</defs>
+<g id="surface1">
+<rect x="0" y="0" width="560" height="315" style="fill:rgb(100%,100%,100%);stroke:none;"/>
+<g style="fill:rgb(12.5%,29%,53%);fill-opacity:1;"><use xlink:href="#glyph0-0" x="30" y="60"/><use xlink:href="#glyph0-1" x="52" y="60"/><use xlink:href="#glyph0-2" x="76" y="60"/></g>
+<g clip-path="url(#clip0)" clip-rule="nonzero"><use xlink:href="#image0" transform="matrix(1.166667,0,0,1.166667,30,65)"/></g>
+<path style="fill-rule:nonzero;fill:rgb(88.6%,94.1%,85.1%);stroke-width:22225;stroke-linejoin:miter;stroke:rgb(43.9%,67.8%,27.8%);stroke-miterlimit:8;" d="M 0 0 L 1524000 0 L 1524000 889000 L 0 889000 Z M 0 0" transform="matrix(0.0000787402,0,0,0.0000787402,210,100)"/>
+<path style="fill:none;stroke-width:19050;stroke:rgb(50%,50%,50%);stroke-dasharray:76200,57150;stroke-miterlimit:8;" d="M 0 0 L 1778000 0 L 1778000 1143000 L 0 1143000 Z" transform="matrix(0.0000787402,0,0,0.0000787402,200,90)"/>
+<path style="fill:none;stroke-width:38100;stroke-linecap:round;stroke:rgb(26.7%,44.7%,76.9%);stroke-dasharray:0,76200;" d="M 0 0 L 1778000 0" transform="matrix(0.0000787402,0,0,0.0000787402,200,205)"/>
+<path style="fill:none;stroke-width:38100;stroke-linecap:square;stroke:rgb(75%,31%,30%);stroke-dasharray:76200,76200;" d="M 0 0 L 1778000 0" transform="matrix(0.0000787402,0,0,0.0000787402,200,220)"/>
+<path style="fill:none;stroke-width:12700;stroke:rgb(0%,0%,0%);stroke-miterlimit:8;" d="M 0 254000 L 254000 0 L 1016000 0 L 1016000 762000 L 762000 1016000 L 0 1016000 Z M 0 254000 L 762000 254000 L 1016000 0 M 762000 254000 L 762000 1016000" transform="matrix(0,-0.0000787402,-0.0000787402,0,480,170)"/>
+<path style="stroke:none;fill-rule:nonzero;fill:rgb(100%,0%,0%);" d="M 40 199 L 160 214 L 160 218 L 40 203 Z M 47 201 C 47 204.866 43.8661 208 40 208 C 36.1339 208 33 204.866 33 201 C 33 197.134 36.1339 194 40 194 C 43.8661 194 47 197.134 47 201 Z M 167 216 C 167 219.866 163.866 223 160 223 C 156.134 223 153 219.866 153 216 C 153 212.134 156.134 209 160 209 C 163.866 209 167 212.134 167 216 Z"/>
+<path style="fill-rule:nonzero;fill:rgb(100%,75%,0%);stroke-width:1.5;stroke:rgb(50%,38%,0%);" d="M 440.000 201.000 L 459.985 262.507 L 407.664 224.493 L 472.336 224.493 L 420.015 262.507 Z"/>
+<text transform="matrix(0.0000787402,0,0,0.0000787402,200,262)" font-family="Arial" font-size="254000" fill="rgb(25%,25%,25%)" x="0" y="0">Large numbers</text>
+</g>
+</svg>

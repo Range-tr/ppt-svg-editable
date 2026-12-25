@@ -11,7 +11,7 @@ using PPT = Microsoft.Office.Interop.PowerPoint;
 [assembly: AssemblyProduct("PPT SVG Editable")]
 [assembly: AssemblyDescription("Turns SVG pictures into editable PowerPoint objects")]
 [assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 namespace PptSvgEditable
 {
@@ -92,7 +92,7 @@ namespace PptSvgEditable
                 + Button("pseAlike", "similar", "OnAlike") + Button("pseList", "list", "OnList")
                 + "</group><group id='pseSettings' getLabel='OnLabel'>"
                 + Button("pseKeys", "keys", "OnKeys")
-                + "<menu id='pseLang' " + Look("lang") + ">" + Choice("pseLangAuto") + Choice("pseLangZh") + Choice("pseLangEn") + "</menu>"
+                + "<menu id='pseLang' " + Look("lang") + ">" + Choice("pseLangAuto") + Choice("pseLangZh") + Choice("pseLangEn") + "</menu>" + Button("pseUpdate", "update", "OnUpdate")
                 + "</group></tab></tabs></ribbon>" + Menus() + "</customUI>";
         }
 
@@ -116,6 +116,7 @@ namespace PptSvgEditable
                 case "pseKeys": return Lang.T("设置 快捷键", "Shortcuts");
                 case "pseLang": return Lang.T("语言 Language", "Language 语言"); // 两种文字都写上，看不懂当前语言时也能找到
                 case "pseLangAuto": return Lang.T("跟随 PowerPoint", "Same as PowerPoint");
+                case "pseUpdate": return Lang.T("检查更新", "Check for Updates");
                 case "pseLangZh": return "中文";
                 case "pseLangEn": return "English";
             }
@@ -144,9 +145,12 @@ namespace PptSvgEditable
                 case "pseList": return Lang.T("列出本页全部对象，点名称即可选中，适合太小或重叠的对象。", "List every object on this slide; click a name to select it. Handy for tiny or overlapping objects.");
                 case "pseKeys": return Lang.T("查看和修改“转为可编辑”和“组合为 SVG”的快捷键。", "See and change the shortcuts for Make Editable and Combine to SVG.");
                 case "pseLang": return Lang.T("选择这个插件的界面语言。默认和 PowerPoint 的界面语言一致。", "Choose the language of this add-in. By default it follows the language of PowerPoint.");
+                case "pseUpdate": return Lang.T("看看 GitHub 上有没有新版本，有的话可以直接安装。只有点击这里时才会联网。当前版本：", "Look for a newer version on GitHub and install it from here. The add-in goes online only when you click this. Installed version: ") + Update.Current;
             }
             return "";
         }
+
+        public void OnUpdate(Office.IRibbonControl c) { Guard(delegate { Update.Show(new IntPtr(app.HWND)); }); }
 
         public bool OnLangNow(Office.IRibbonControl c) { return Lang.Choice == LangOf(c); }
         static string LangOf(Office.IRibbonControl c) { return c.Id == "pseLangZh" ? "zh" : c.Id == "pseLangEn" ? "en" : ""; }
@@ -226,7 +230,7 @@ namespace PptSvgEditable
                 string[] files;
                 using (OpenFileDialog d = new OpenFileDialog())
                 {
-                    d.Filter = "SVG|*.svg"; d.Multiselect = true; d.Title = Lang.T("导入 SVG", "Import SVG");
+                    d.Filter = "SVG|*.svg;*.svgz"; d.Multiselect = true; d.Title = Lang.T("导入 SVG", "Import SVG");
                     if (d.ShowDialog() != DialogResult.OK) return;
                     files = d.FileNames;
                 }
@@ -376,7 +380,7 @@ namespace PptSvgEditable
                     if (queue.Count == 0)
                     {
                         int bad = failed; Stop();
-                        if (bad > 0) Tell(Lang.T("有图片没有转换成功，原图没有改动。请确认右键菜单里有“转换为形状”，这需要 PowerPoint 2019 或更新的版本。未转换的数量：", "Some pictures were not converted and were left as they were. Check that Convert to Shape is in the right-click menu; it needs PowerPoint 2019 or later. Not converted: ") + bad);
+                        if (bad > 0) Tell(Lang.T("有图片没有转换成功，原图没有改动。如果所有 SVG 图都这样，请确认 PowerPoint 是 2019 或更新的版本；如果只有个别图这样，可以在 GitHub 项目主页提出 issue。未转换的数量：", "Some pictures were not converted and were left as they were. If this happens with every SVG, check that you have PowerPoint 2019 or later; if only with some, please open an issue on the GitHub page. Not converted: ") + bad);
                         return;
                     }
                     PPT.Shape g = Find(queue.Dequeue());
@@ -395,7 +399,8 @@ namespace PptSvgEditable
                         fl = Math.Max(0, Math.Min(page.SlideWidth - fw, cx - fw / 2)); ft = Math.Max(0, Math.Min(page.SlideHeight - fh, cy - fh / 2));
                     }
                     Pose moved = Pose.Of(g);
-                    try { if (file != null) paint = Paint.Prepare(file, moved != null, Choose); }
+                    texts = Combine.Texts(g);
+                    try { if (file != null) paint = Paint.Prepare(file, moved != null, texts == null || texts.Length == 0, Choose); } // 组合出来的图，文字本来就在
                     catch (OperationCanceledException) { return; } // 用户取消，原图不动
                     if (paint != null) { if (moved != null) { pose = moved; pose.Whole(ref fl, ref ft, ref fw, ref fh); } }
                     else if (Math.Abs(g.Rotation) < 0.01f) // 文件读不懂时的办法
@@ -404,7 +409,7 @@ namespace PptSvgEditable
                         if (v != null) { dx = v[0] * fw / v[2]; dy = v[1] * fh / v[3]; }
                         if (dx != 0 || dy != 0) look = Arrange.Render(slide);
                     }
-                    texts = Combine.Texts(g); widths = Combine.Widths(g); dots = Points.Note(g);
+                    widths = Combine.Widths(g); dots = Points.Note(g);
                     before = Ids(); // 在放上副本之前记，失败时才知道哪些该拿掉
                     g = Swap(g);
                     current = g.Id; idle = 0;
@@ -426,10 +431,12 @@ namespace PptSvgEditable
                 string name = made[0].Name;
                 current = 0;
                 made = Arrange.Flatten(made);
+                if (made.Count > 300) try { app.ActiveWindow.Selection.Unselect(); } catch (COMException) { } // 几百几千个对象一直选中着，PowerPoint 每一步都很慢
                 if (made.Count == 0) { Restore(); failed++; return; } // 什么都没拆出来
                 Arrange.Settle(made);
                 Arrange.SquarePictures(made);
-                Fixer.FixConverted(made, paint == null ? null : (Action<List<PPT.Shape>>)paint.Restyle); // 先修好文字再比较位置，否则过大的文字会盖住画面
+                Paint known = paint;
+                Fixer.FixConverted(made, known == null ? null : (Action<List<PPT.Shape>>)known.Restyle, known == null ? null : (Func<List<PPT.Shape>, float[]>)delegate(List<PPT.Shape> l) { return known.Sizes(l, fl, ft, fw, fh); }); // 先修好文字再比较位置，否则过大的文字会盖住画面
                 if (look != null) { Arrange.UndoOffset(slide, look, made, dx, dy); look = null; }
                 Fixer.CropToCanvas(made, fl, ft, fw, fh);
                 made = Arrange.MergeText(made, texts);
@@ -457,7 +464,7 @@ namespace PptSvgEditable
                 undo.Add(slide.SlideID, svg, copied, raw, name, first);
                 copied = null;
                 foreach (PPT.Shape x in made) done.Add(x.Id);
-                if (queue.Count == 0 && done.Count <= 3000) SelectIds(done); // 全部选中，直接看到有哪些可编辑的对象。几千个一起选中时 PowerPoint 会停住半分钟
+                if (queue.Count == 0 && done.Count <= 500) SelectIds(done); // 全部选中，直接看到有哪些可编辑的对象。上千个一起选中时 PowerPoint 会停住好几秒
             }
             catch (COMException ex)
             {

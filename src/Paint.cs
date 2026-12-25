@@ -22,12 +22,14 @@ namespace PptSvgEditable
 
         sealed class Fill
         {
+            public bool Flat;                        // 渐变是椭圆形的
             public bool Radial, Spread, Mirror;      // Spread：渐变范围以外重复；Mirror：重复时来回翻转
             public Affine Space;                     // 渐变自身的坐标 → 整张图的坐标
             public double X1, Y1, X2, Y2, R;         // 线性：起点和终点；径向：焦点 (X1, Y1)、圆心 (X2, Y2) 和半径
             public List<Stop> Stops = new List<Stop>();
             public XmlDocument Picture;              // 图案填充：单独画出这个图形所在范围的 SVG
             public double Left, Top, Width, Height;  // 图案所在图形的范围（整张图的坐标）
+            public byte[] Png;                       // 已经画好的图案，或者椭圆形的渐变
             public Color Plain;                      // 补不上时用的纯色
         }
 
@@ -47,18 +49,26 @@ namespace PptSvgEditable
         /// <summary>没有需要特别处理的内容，或者文件读不懂时返回 null，按原来的方式转换。</summary>
         /// <param name="always">即使没有需要特别处理的内容，也要一份改写过的文件（图片旋转、翻转或裁剪过时）。</param>
         /// <param name="choose">见 Gather。用户取消时抛出 OperationCanceledException。</param>
-        public static Paint Prepare(byte[] svg, bool always, Func<int, int, bool?> choose)
+        /// <param name="read">把只剩轮廓的字换回文字，见 Read。</param>
+        public static Paint Prepare(byte[] svg, bool always, bool read, Func<int, int, bool?> choose)
         {
             if (svg == null || svg.Length > 20000000) return null;
             try
             {
                 Paint p = new Paint();
                 p.Load(svg);
+                p.Bury();
+                p.Soften(false);
+                if (read) p.Read();
+                if (read) p.Unite();
                 p.Walk(p.doc.DocumentElement, Affine.Identity, 1, null);
                 p.Gather(choose);
                 p.Frame();
                 p.Loosen();
+                p.Fuse();
+                p.Shrink(p.doc.DocumentElement, Affine.Identity, false);
                 p.Bake();
+                p.Sweep();
                 if (!p.changed && !always) return null;
                 p.File = p.Save();
                 return p;
@@ -74,7 +84,11 @@ namespace PptSvgEditable
             {
                 if (new FileInfo(path).Length > 20000000) return null;
                 Paint p = new Paint();
+                p.folder = Path.GetDirectoryName(Path.GetFullPath(path));
                 p.Load(System.IO.File.ReadAllBytes(path));
+                p.Rings();
+                p.Soften(true);
+                if (p.Big(double.MaxValue, 40000)) p.Shrink(p.doc.DocumentElement, Affine.Identity, true); // 字号的数字有十几万时，PowerPoint 连图片都画不出来
                 return p.changed ? p.Save() : null;
             }
             catch (Exception) { return null; }
@@ -103,12 +117,13 @@ namespace PptSvgEditable
             double nw, nh;
             Size(out nw, out nh);
             if (Math.Abs(nw * v[3] - nh * v[2]) > 0.01 * nh * v[2]) return; // 画布和图片的比例不一致，四周会留空，保持原样
-            double w = Math.Ceiling(v[2] - 0.0001), h = Math.Ceiling(v[3] - 0.0001);
+            double k = Math.Max(v[2], v[3]) > Vast && Big(Thick, Tall) ? Vast / 2 / Math.Max(v[2], v[3]) : 1; // 大幅面的图纸，见 Shrink
+            double w = Math.Ceiling(v[2] * k - 0.0001), h = Math.Ceiling(v[3] * k - 0.0001);
             if (v[0] == 0 && v[1] == 0 && w == v[2] && h == v[3]) return;
-            if (v[0] != 0 || v[1] != 0)
+            if (v[0] != 0 || v[1] != 0 || k < 1)
             {
                 XmlElement g = doc.CreateElement("g", Svg);
-                g.SetAttribute("transform", "translate(" + Text(-v[0]) + " " + Text(-v[1]) + ")");
+                g.SetAttribute("transform", (Affine.Zoom(k, k) * Affine.Move(-v[0], -v[1])).ToString());
                 List<XmlNode> inside = new List<XmlNode>();
                 foreach (XmlNode n in root.ChildNodes) if (n is XmlElement && !Definition(n.LocalName)) inside.Add(n);
                 foreach (XmlNode n in inside) g.AppendChild(n);
@@ -117,26 +132,165 @@ namespace PptSvgEditable
             root.SetAttribute("viewBox", "0 0 " + Text(w) + " " + Text(h));
             root.SetAttribute("width", Text(w)); root.SetAttribute("height", Text(h));
             root.RemoveAttribute("preserveAspectRatio");
-            WideX = w / v[2]; WideY = h / v[3];
+            WideX = w / v[2] / k; WideY = h / v[3] / k;
             changed = true;
         }
 
         void Load(byte[] svg)
         {
-            XmlReaderSettings set = new XmlReaderSettings();
-            set.DtdProcessing = DtdProcessing.Parse; set.XmlResolver = null; // Illustrator 会在文件头定义实体；不读取任何外部文件
-            set.MaxCharactersFromEntities = 1000000;
             doc.XmlResolver = null; doc.PreserveWhitespace = true;
-            using (XmlReader r = XmlReader.Create(new MemoryStream(svg), set)) doc.Load(r);
+            if (svg.Length > 2 && svg[0] == 0x1F && svg[1] == 0x8B) { svg = Unzip(svg); changed = true; } // 压缩过的 SVG（svgz）
+            try { Read(new MemoryStream(svg)); }
+            catch (XmlException)
+            {
+                string tidy = Tidy(svg);
+                try { Read(new StringReader(tidy)); } catch (XmlException) { Read(new StringReader(Mend(tidy))); }
+                changed = true;
+            }
+            if (doc.DocumentElement.LocalName != "svg") // 图夹在网页里
+            {
+                XmlNode inner = doc.SelectSingleNode("//*[local-name()='svg']");
+                if (inner != null) { Read(new StringReader(inner.OuterXml)); changed = true; }
+            }
+            if (doc.DocumentElement.NamespaceURI != Svg && doc.DocumentElement.LocalName == "svg") // 从网页里复制出来的，没有声明是 SVG，或者声明得不对
+            {
+                string old = doc.DocumentElement.NamespaceURI;
+                if (old == "") doc.DocumentElement.SetAttribute("xmlns", Svg);
+                Read(new StringReader(old == "" ? doc.OuterXml : doc.OuterXml.Replace("=\"" + old + "\"", "=\"" + Svg + "\""))); changed = true;
+            }
+            XmlDeclaration said = doc.FirstChild as XmlDeclaration;
+            if (said != null && said.Encoding != "" && !said.Encoding.Equals("utf-8", StringComparison.OrdinalIgnoreCase)) changed = true; // 统一存成 UTF-8
             if (doc.DocumentType != null) doc.RemoveChild(doc.DocumentType);
             if (doc.DocumentElement.HasAttribute("content")) { doc.DocumentElement.RemoveAttribute("content"); changed = true; } // draw.io 的源文件，太长时 PowerPoint 打不开
             foreach (XmlElement e in doc.SelectNodes("//*[local-name()='text'][starts-with(.,'Text is not SVG') or starts-with(.,'Viewer does not support full SVG')]")) { e.ParentNode.RemoveChild(e); changed = true; } // draw.io 的提示语，浏览器里看不到
             foreach (XmlElement e in doc.SelectNodes("//*[local-name()='svg' or local-name()='g' or local-name()='defs']")) Without(e, null);
+            Beside();
+            Inline();
             foreach (XmlElement e in doc.SelectNodes("//*[@id]")) if (!ids.ContainsKey(e.GetAttribute("id"))) ids.Add(e.GetAttribute("id"), e);
             foreach (XmlElement e in doc.SelectNodes("//*[local-name()='style']")) ReadStyle(e.InnerText);
             Simplify();
             text = doc.OuterXml.ToUpperInvariant();
             original = (XmlDocument)doc.CloneNode(true);
+        }
+
+        static XmlReaderSettings Safe()
+        {
+            XmlReaderSettings set = new XmlReaderSettings();
+            set.DtdProcessing = DtdProcessing.Parse; set.XmlResolver = null; // Illustrator 会在文件头定义实体；不读取任何外部文件
+            set.MaxCharactersFromEntities = 1000000;
+            return set;
+        }
+
+        void Read(Stream s) { doc.RemoveAll(); using (XmlReader r = XmlReader.Create(s, Safe())) doc.Load(r); }
+        void Read(TextReader s) { doc.RemoveAll(); using (XmlReader r = XmlReader.Create(s, Safe())) doc.Load(r); }
+
+        static byte[] Unzip(byte[] b)
+        {
+            using (System.IO.Compression.GZipStream z = new System.IO.Compression.GZipStream(new MemoryStream(b), System.IO.Compression.CompressionMode.Decompress))
+            using (MemoryStream m = new MemoryStream())
+            {
+                byte[] part = new byte[65536];
+                for (int n = z.Read(part, 0, part.Length); n > 0 && m.Length < 40000000; n = z.Read(part, 0, part.Length)) m.Write(part, 0, n);
+                return m.ToArray();
+            }
+        }
+
+        // 读出文件里的文字。先看文件头写的编码；写错了或者没写，又不是 UTF-8 时，按这台电脑的编码读（中文系统是 GBK）
+        static string Decode(byte[] b)
+        {
+            if (b.Length > 1 && (b[0] == 0xFF && b[1] == 0xFE || b[0] == 0xFE && b[1] == 0xFF)) return (b[0] == 0xFF ? Encoding.Unicode : Encoding.BigEndianUnicode).GetString(b);
+            try { return new UTF8Encoding(false, true).GetString(b); } catch (ArgumentException) { }
+            Match m = Regex.Match(Encoding.ASCII.GetString(b, 0, Math.Min(b.Length, 300)), "encoding\\s*=\\s*[\"']([\\w.:-]+)");
+            if (m.Success && !m.Groups[1].Value.StartsWith("utf", StringComparison.OrdinalIgnoreCase)) try { return Encoding.GetEncoding(m.Groups[1].Value).GetString(b); } catch (ArgumentException) { }
+            bool pairs = true; // 汉字总是两个字节一组，落单的是西文里的 °、é 等
+            for (int i = 0, n = 0; i <= b.Length; i++) if (i < b.Length && b[i] >= 0xA1) n++; else { if (n % 2 == 1) pairs = false; n = 0; }
+            return (pairs ? Encoding.Default : Encoding.GetEncoding(1252)).GetString(b);
+        }
+
+        static readonly Regex Tag = new Regex("\\G<(/?)([A-Za-z_][\\w:.-]*)((?>(?:[^<>\"'/]+|\"[^\"]*\"|'[^']*'|/(?!>))*))(/?)>");
+
+        // 整理后还是读不懂时，像浏览器那样将就着读：补上没有关闭的标签（网页里的 <br>，没有下载完整的文件），去掉重复的属性
+        static string Mend(string s)
+        {
+            StringBuilder b = new StringBuilder(s.Length);
+            Stack<string> open = new Stack<string>();
+            for (int i = 0; i < s.Length; )
+            {
+                int at = s.IndexOf('<', i);
+                if (at < 0) at = s.Length;
+                if (open.Count > 0) b.Append(s, i, at - i);
+                if (at == s.Length) break;
+                string end = string.CompareOrdinal(s, at, "<!--", 0, 4) == 0 ? "-->" : string.CompareOrdinal(s, at, "<![CDATA[", 0, 9) == 0 ? "]]>" : string.CompareOrdinal(s, at, "<?", 0, 2) == 0 ? "?>" : string.CompareOrdinal(s, at, "<!", 0, 2) == 0 ? ">" : null;
+                if (end != null)
+                {
+                    int to = s.IndexOf(end, at + 2, StringComparison.Ordinal);
+                    if (to < 0) break;
+                    if (end == "]]>" && open.Count > 0) b.Append(s, at, to + 3 - at);
+                    i = to + end.Length; continue;
+                }
+                Match m = Tag.Match(s, at);
+                if (!m.Success)
+                {
+                    if (s.IndexOf('>', at) < 0) break; // 文件在这里断了
+                    if (open.Count > 0) b.Append("&lt;");
+                    i = at + 1; continue;
+                }
+                i = at + m.Length;
+                string name = m.Groups[2].Value;
+                if (m.Groups[1].Length > 0)
+                {
+                    if (open.Contains(name)) for (string t = null; t != name; ) { t = open.Pop(); b.Append("</" + t + ">"); }
+                    if (open.Count == 0) break;
+                    continue;
+                }
+                b.Append('<').Append(name);
+                HashSet<string> seen = new HashSet<string>();
+                foreach (Match a in Regex.Matches(m.Groups[3].Value, "(?<=^|[\\s\"'])([A-Za-z_][\\w:.-]*)(?:\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'=<>`]+)))?"))
+                    if (seen.Add(a.Groups[1].Value)) b.Append(' ').Append(a.Groups[1].Value).Append("=\"").Append((a.Groups[2].Value + a.Groups[3].Value + a.Groups[4].Value).Replace("<", "&lt;").Replace("\"", "&quot;")).Append('"');
+                bool alone = m.Groups[4].Length > 0 || Regex.IsMatch(name, "^(br|hr|img|input|wbr|col|meta|link)$", RegexOptions.IgnoreCase);
+                b.Append(alone ? "/>" : ">");
+                if (!alone) open.Push(name); else if (open.Count == 0) break;
+            }
+            while (open.Count > 0) b.Append("</" + open.Pop() + ">");
+            return b.ToString();
+        }
+
+        // 有的软件写出的文件不完全合乎 XML 的规定，浏览器和 Illustrator 大多能打开，这里也尽量修好
+        static string Tidy(byte[] svg)
+        {
+            string s = Decode(svg);
+            int from = s.IndexOf("<svg", StringComparison.OrdinalIgnoreCase), doctype = s.IndexOf("<!DOCTYPE", StringComparison.Ordinal);
+            if (from < 0) return s;
+            if (doctype >= 0 && doctype < from && s.IndexOf("<!ENTITY", StringComparison.Ordinal) >= 0) from = doctype;
+            s = s.Substring(from);
+            int end = s.LastIndexOf("</svg>", StringComparison.Ordinal);
+            if (end > 0) s = s.Substring(0, end + 6);
+            s = Regex.Replace(s, "&#(x[0-9a-fA-F]+|[0-9]+);", delegate(Match m)
+            {
+                int c;
+                string v = m.Groups[1].Value;
+                bool ok = v[0] == 'x' ? int.TryParse(v.Substring(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out c) : int.TryParse(v, out c);
+                if (!ok || c > 0xFFFF) return m.Value;
+                return c >= 0xD800 && c < 0xE000 ? ((char)c).ToString() : c < 32 && c != 9 && c != 10 && c != 13 || c > 0xFFFD ? "" : m.Value; // 𝑥 被拆成两半来写
+            });
+            StringBuilder b = new StringBuilder(s.Length);
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                if (char.IsHighSurrogate(c) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1])) { b.Append(c).Append(s[++i]); continue; }
+                if (!char.IsSurrogate(c) && c <= 0xFFFD && (c >= 32 || c == 9 || c == 10 || c == 13)) b.Append(c);
+            }
+            s = b.ToString();
+            if (s.IndexOf("<!ENTITY", StringComparison.Ordinal) < 0)
+                s = Regex.Replace(s, "&(?!#x?[0-9a-fA-F]+;|(amp|lt|gt|quot|apos);)([a-zA-Z][a-zA-Z0-9]*;)?", delegate(Match m) { string t = System.Net.WebUtility.HtmlDecode(m.Value); return t.Length > 0 && t[0] != '&' ? t : "&amp;" + m.Value.Substring(1); });
+            // 用到了却没有声明的前缀
+            Match tag = Regex.Match(s, "<svg[^>]*", RegexOptions.IgnoreCase);
+            HashSet<string> known = new HashSet<string>(new string[] { "xml", "xmlns" });
+            StringBuilder more = new StringBuilder();
+            foreach (Match m in Regex.Matches(s, "[<\\s]/?([a-zA-Z_][\\w-]*):[a-zA-Z_][\\w-]*(?=[^<>\"']*=|[\\s>/])"))
+                if (known.Add(m.Groups[1].Value) && !Regex.IsMatch(s, "xmlns:" + m.Groups[1].Value + "\\s*="))
+                    more.Append(" xmlns:" + m.Groups[1].Value + "=\"" + (m.Groups[1].Value == "xlink" ? "http://www.w3.org/1999/xlink" : "urn:" + m.Groups[1].Value) + "\"");
+            return s.Insert(tag.Index + 4, more.ToString());
         }
 
         // 一次去掉很多子节点，连同它们之间的空白。XmlDocument 逐个删除时，节点越多越慢，几千个点就会卡住
@@ -181,7 +335,7 @@ namespace PptSvgEditable
                 string[] p = s.Substring(s.IndexOf('(') + 1).TrimEnd(')', ' ').Split(new char[] { ',', ' ', '/' }, StringSplitOptions.RemoveEmptyEntries);
                 int[] c = new int[3];
                 for (int i = 0; i < 3 && i < p.Length; i++) c[i] = (int)Math.Max(0, Math.Min(255, Math.Round(Number(p[i], 0, 255))));
-                if (p.Length > 3) alpha *= Number(p[3], 1);
+                if (p.Length > 3) alpha *= Math.Max(0, Math.Min(1, Number(p[3], 1)));
                 return Color.FromArgb(c[0], c[1], c[2]);
             }
             if (s.Length == 5 && s[0] == '#') s = s.Substring(0, 4);
@@ -201,6 +355,55 @@ namespace PptSvgEditable
                 case "linearGradient": case "radialGradient": case "style": case "title": case "desc": case "metadata": return true;
             }
             return false;
+        }
+
+        // 把嵌套的画布和引用的整组内容换成普通的组，里面的文字才能认出来（poppler 把整张图放在 defs 里再引用一次）
+        void Unfold(XmlElement e)
+        {
+            if (e.NamespaceURI != Svg || Definition(e.LocalName) || Own(e, "display") == "none") return;
+            if (e.LocalName == "svg" && e != doc.DocumentElement) e = Flatten(e);
+            else if (e.LocalName == "use")
+            {
+                string id = Link(e);
+                if (!Several(Untouched(id))) return;
+                if (mentions == null)
+                {
+                    mentions = new Dictionary<string, int>();
+                    foreach (XmlElement u in original.SelectNodes("//*[local-name()='use']")) { string to = Link(u) ?? ""; int n; mentions.TryGetValue(to, out n); mentions[to] = n + 1; }
+                }
+                if (!Expand(ref e, mentions.ContainsKey(id) && mentions[id] == 1)) return;
+            }
+            List<XmlElement> children = new List<XmlElement>();
+            foreach (XmlNode n in e.ChildNodes) if (n is XmlElement) children.Add((XmlElement)n);
+            foreach (XmlElement c in children) Unfold(c);
+        }
+
+        Dictionary<string, int> mentions; // 每个元素被引用了几次
+
+        // 不只是一个图形。单个的字形要留着，见 Collect
+        static bool Several(XmlElement e)
+        {
+            while (e != null && (e.LocalName == "g" || e.LocalName == "symbol" || e.LocalName == "svg"))
+            {
+                XmlElement only = null;
+                foreach (XmlNode n in e.ChildNodes)
+                {
+                    if (!(n is XmlElement) || Definition(n.LocalName)) continue;
+                    if (only != null) return true;
+                    only = (XmlElement)n;
+                }
+                e = only;
+            }
+            return false;
+        }
+
+        XmlElement Flatten(XmlElement e)
+        {
+            double[] port = Port(e);
+            XmlElement g = Flat(e, Unit(e.GetAttribute("x")), Unit(e.GetAttribute("y")), e.HasAttribute("width") ? Unit(e.GetAttribute("width")) : port[0], e.HasAttribute("height") ? Unit(e.GetAttribute("height")) : port[1]);
+            if (e.HasAttribute("transform")) g.SetAttribute("transform", e.GetAttribute("transform") + " " + g.GetAttribute("transform"));
+            e.ParentNode.ReplaceChild(g, e); changed = true;
+            return g;
         }
 
         void Walk(XmlElement e, Affine space, double fade, Region region)
@@ -224,13 +427,10 @@ namespace PptSvgEditable
             }
             if (e.LocalName == "svg" && !root)
             {
-                double[] port = Port(e);
-                XmlElement g = Flat(e, Unit(e.GetAttribute("x")), Unit(e.GetAttribute("y")), e.HasAttribute("width") ? Unit(e.GetAttribute("width")) : port[0], e.HasAttribute("height") ? Unit(e.GetAttribute("height")) : port[1]);
-                if (e.HasAttribute("transform")) g.SetAttribute("transform", e.GetAttribute("transform") + " " + g.GetAttribute("transform"));
-                e.ParentNode.ReplaceChild(g, e); changed = true;
-                Walk(g, above, fade, region);
+                Walk(Flatten(e), above, fade, region);
                 return;
             }
+            if (root && region == null) region = sheet = Sheeted();
             region = Limit(e, space, region);
             switch (e.LocalName)
             {
@@ -241,8 +441,17 @@ namespace PptSvgEditable
                     foreach (XmlElement c in children) Walk(c, space, fade * own, region);
                     return;
                 case "text":
-                    if (Outside(e, space, region)) { e.ParentNode.RemoveChild(e); changed = true; return; }
-                    Remember(e);
+                    if (Speck(e, space) || Outside(e, space, region)) { e.ParentNode.RemoveChild(e); changed = true; return; }
+                    Shorten(e, space, region);
+                    if (e.ParentNode == null) return;
+                    if ((Style(e, "writing-mode") ?? "").StartsWith("tb")) // 转换时竖排的字按基线放，应该是字的中间对准 x
+                    {
+                        double[] m = Metrics(Installed(Style(e, "font-family")));
+                        Affine left = Affine.Move(-Size(e) * (m[0] - m[1]) / 2, 0);
+                        e.SetAttribute("transform", (Affine.Parse(e.GetAttribute("transform")) * left).ToString()); space = space * left; changed = true;
+                    }
+                    else Straight(e, ref space);
+                    Remember(e, space);
                     Solid(e, "fill");
                     if (fade * own < 1) // 文字的 opacity 会被忽略，fill-opacity 有效
                     {
@@ -261,16 +470,52 @@ namespace PptSvgEditable
                     Code(e, "fill", shape, space);
                     Code(e, "stroke", shape, space);
                     Markers(e, shape);
+                    XmlElement line = Pieces(e);
+                    if (line != null)
+                    {
+                        if (line.ParentNode != null && Trim(line, Shape(line), space, region)) Finish(line, space);
+                        if (Style(e, "fill") == "none") { e.ParentNode.RemoveChild(e); return; }
+                    }
                     if (Trim(e, shape, space, region)) Finish(e, space);
                     return;
                 case "image":
-                    if (!Window(e, space, region)) return;
+                    if (!Window(e, space, region == sheet ? null : region)) return; // 伸出画布的图片转换后再裁，还能调整
                     if (fade * own < 1 && Faint(e, fade * own)) { SetStyle(e, "opacity", "1"); changed = true; }
                     else if (fade < 1) SetStyle(e, "opacity", Text(fade * own));
                     return;
                 default:
                     if (fade < 1) SetStyle(e, "opacity", Text(fade * own));
                     return;
+            }
+        }
+
+        // 小到看不见的字（LaTeXiT 把公式的源代码这样藏在图里）会让 PowerPoint 转换失败。整段都看不见时返回 true
+        bool Speck(XmlElement text, Affine space)
+        {
+            double least = Fine() / 5 / Math.Max(1e-12, Math.Sqrt(Math.Abs(space.Det)));
+            bool left = false;
+            List<XmlNode> gone = new List<XmlNode>();
+            foreach (XmlNode n in text.SelectNodes(".//text()"))
+                if (Size((XmlElement)n.ParentNode) < least) gone.Add(n); else if (n.Value.Trim().Length > 0) left = true;
+            foreach (XmlNode n in gone) { n.ParentNode.RemoveChild(n); changed = true; }
+            return gone.Count > 0 && !left;
+        }
+
+        // 去掉用不到的定义。PowerPoint 转换时不看滤镜，有的写法（例如 4×4 的 feConvolveMatrix）却会让它转换失败
+        void Sweep()
+        {
+            foreach (XmlElement e in doc.SelectNodes("//*[local-name()='filter' or local-name()='metadata' or local-name()='script']")) if (e.ParentNode != null) { if (e.LocalName == "filter") changed = true; e.ParentNode.RemoveChild(e); }
+            foreach (XmlElement e in doc.SelectNodes("//*[@filter]")) e.RemoveAttribute("filter");
+            for (int i = 0; i < 3; i++)
+            {
+                HashSet<string> used = new HashSet<string>();
+                foreach (XmlAttribute a in doc.SelectNodes("//@*[contains(.,'#')]"))
+                    if (a.LocalName == "href") used.Add(a.Value.TrimStart('#'));
+                    else foreach (Match m in Regex.Matches(a.Value, @"url\(\s*['""]?#([^'"")]+)")) used.Add(m.Groups[1].Value.Trim());
+                int n = 0;
+                foreach (XmlElement e in doc.SelectNodes("//*[local-name()='mask' or local-name()='clipPath' or local-name()='pattern' or local-name()='linearGradient' or local-name()='radialGradient' or local-name()='marker' or local-name()='symbol']"))
+                    if (!used.Contains(e.GetAttribute("id")) && e.ParentNode != null && e.SelectSingleNode(".//*[@id]") == null) { e.ParentNode.RemoveChild(e); n++; }
+                if (n == 0) break;
             }
         }
 
@@ -345,18 +590,21 @@ namespace PptSvgEditable
             Extent extent = Measure(id, new HashSet<string>());
             if (extent == null || spread + extent.Length > 8000000) return false;
             bool canvas = target.LocalName == "symbol" || target.LocalName == "svg"; // PowerPoint 会忽略它们的画布和大小
-            bool needed = force || canvas || extent.Rich || extent.Nested || Target(Style(e, "fill")) != null || Target(Style(e, "stroke")) != null;
+            bool needed = force || canvas || extent.Rich || extent.Nested || extent.Length < 5000 || Target(Style(e, "fill")) != null || Target(Style(e, "stroke")) != null;
             if (!needed) return false;
             if (++expanded > 20000) return false;
             spread += extent.Length;
             XmlElement g = doc.CreateElement("g", Svg);
             foreach (XmlAttribute a in e.Attributes)
-                if (a.LocalName != "href" && a.Name != "x" && a.Name != "y" && a.Name != "width" && a.Name != "height") g.SetAttribute(a.LocalName, a.NamespaceURI, a.Value);
+                if (a.LocalName != "href" && a.Name != "x" && a.Name != "y" && a.Name != "width" && a.Name != "height" && a.Prefix != "xmlns" && a.Name != "xmlns") g.SetAttribute(a.LocalName, a.NamespaceURI, a.Value);
             XmlElement at = doc.CreateElement("g", Svg);
             at.SetAttribute("transform", Affine.Move(Number(e.GetAttribute("x"), 0), Number(e.GetAttribute("y"), 0)).ToString());
             double[] port = canvas ? Port(e) : null;
             XmlElement copy = canvas ? Flat(target, 0, 0, Across(e, target, "width", port[0]), Across(e, target, "height", port[1])) : (XmlElement)doc.ImportNode(target, true);
             foreach (XmlElement x in copy.SelectNodes("descendant-or-self::*[@id]")) x.RemoveAttribute("id");
+            foreach (XmlElement x in copy.SelectNodes("descendant-or-self::*[@*[contains(.,'context-')]]")) // 颜色跟随引用它的元素
+                foreach (string which in new string[] { "fill", "stroke" })
+                    if ((Own(x, which) ?? "").StartsWith("context-")) SetStyle(x, which, Style(e, Own(x, which).Substring(8)) ?? (Own(x, which) == "context-fill" ? "black" : "none"));
             at.AppendChild(copy); g.AppendChild(at);
             e.ParentNode.ReplaceChild(g, e);
             e = g; changed = true;
@@ -455,12 +703,19 @@ namespace PptSvgEditable
             changed = true;
         }
 
+        int drawn; // 画成图片的渐变
+
         void Code(XmlElement e, string which, Outline shape, Affine space)
         {
             XmlElement source = Target(Style(e, which));
             if (source == null) return;
             Fill f = source.LocalName == "pattern" ? (which == "fill" ? Pattern(source, shape, space) : null) : Gradient(source, shape, space);
             if (f == null) return;
+            if (f.Flat && which == "fill" && drawn < 200) // 直接在整张图的坐标里画
+            {
+                drawn++;
+                f.Png = Swatch(null, f, new System.Windows.Rect(f.Left, f.Top, f.Width, f.Height), Affine.Identity, new System.Windows.Rect(f.Left, f.Top, f.Width, f.Height));
+            }
             while (text.Contains(next.ToString("X6"))) next += 0x000103;
             string code = next.ToString("X6");
             next += 0x000103;
@@ -538,12 +793,25 @@ namespace PptSvgEditable
             {
                 f.X2 = Number(Attribute(e, "cx"), 0.5 * whole, whole); f.Y2 = Number(Attribute(e, "cy"), 0.5 * whole, whole); f.R = Number(Attribute(e, "r"), 0.5 * whole, whole);
                 f.X1 = Number(Attribute(e, "fx"), f.X2, whole); f.Y1 = Number(Attribute(e, "fy"), f.Y2, whole);
-                return f.R > 0 ? f : null;
+                if (f.R <= 0) return null;
+                // PowerPoint 只有正圆的渐变，明显的椭圆画成图片填进去
+                double a = f.Space.A * f.Space.A + f.Space.B * f.Space.B, d = f.Space.C * f.Space.C + f.Space.D * f.Space.D, c = f.Space.A * f.Space.C + f.Space.B * f.Space.D;
+                double middle = (a + d) / 2, half = Math.Sqrt((a - d) * (a - d) / 4 + c * c);
+                if (shape.Width > 0 && shape.Height > 0 && middle + half > 1.6 * (middle - half) && f.Stops.Exists(delegate(Stop s) { return s.Color != f.Stops[0].Color || s.Alpha != f.Stops[0].Alpha; }))
+                {
+                    double[][] p = { space.At(shape.Left, shape.Top), space.At(shape.Left + shape.Width, shape.Top), space.At(shape.Left, shape.Top + shape.Height), space.At(shape.Left + shape.Width, shape.Top + shape.Height) };
+                    f.Left = Math.Min(Math.Min(p[0][0], p[1][0]), Math.Min(p[2][0], p[3][0])); f.Top = Math.Min(Math.Min(p[0][1], p[1][1]), Math.Min(p[2][1], p[3][1]));
+                    f.Width = Math.Max(Math.Max(p[0][0], p[1][0]), Math.Max(p[2][0], p[3][0])) - f.Left; f.Height = Math.Max(Math.Max(p[0][1], p[1][1]), Math.Max(p[2][1], p[3][1])) - f.Top;
+                    f.Flat = true;
+                }
+                return f;
             }
             f.X1 = Number(Attribute(e, "x1"), 0, whole); f.Y1 = Number(Attribute(e, "y1"), 0, whole);
             f.X2 = Number(Attribute(e, "x2"), whole, whole); f.Y2 = Number(Attribute(e, "y2"), 0, whole);
             return f.X1 != f.X2 || f.Y1 != f.Y2 ? f : null;
         }
+
+        XmlDocument bare; // 只有定义、没有图形的原图
 
         // 图案没有对应的 PowerPoint 填充，画成一张图片填进形状里
         Fill Pattern(XmlElement e, Outline shape, Affine space)
@@ -564,9 +832,11 @@ namespace PptSvgEditable
                 l = Math.Min(l, p[0]); r = Math.Max(r, p[0]); t = Math.Min(t, p[1]); b = Math.Max(b, p[1]);
             }
             f.Left = l; f.Top = t; f.Width = r - l; f.Height = b - t;
-            f.Picture = (XmlDocument)original.CloneNode(true);
+            f.Png = Swatch(e, null, new System.Windows.Rect(shape.Left, shape.Top, shape.Width, shape.Height), space, new System.Windows.Rect(l, t, r - l, b - t));
+            if (f.Png != null) return f;
+            if (bare == null) { bare = (XmlDocument)original.CloneNode(true); Prune(bare.DocumentElement); } // 整份复制很慢，只做一次
+            f.Picture = (XmlDocument)bare.CloneNode(true);
             XmlElement root = f.Picture.DocumentElement;
-            Prune(root);
             root.RemoveAttribute("style"); root.RemoveAttribute("transform"); root.RemoveAttribute("preserveAspectRatio");
             root.SetAttribute("viewBox", Text(l) + " " + Text(t) + " " + Text(f.Width) + " " + Text(f.Height));
             root.SetAttribute("width", Text(f.Width)); root.SetAttribute("height", Text(f.Height));
@@ -586,7 +856,7 @@ namespace PptSvgEditable
             {
                 XmlElement c = e.ChildNodes[i] as XmlElement;
                 if (c == null) continue;
-                if (c.LocalName == "g" || c.LocalName == "svg" || c.LocalName == "switch" || c.LocalName == "a") Prune(c);
+                if (c.LocalName == "g" || c.LocalName == "svg" || c.LocalName == "switch" || c.LocalName == "a") { Prune(c); if (!c.HasChildNodes) e.RemoveChild(c); }
                 else if (!Definition(c.LocalName)) e.RemoveChild(c);
             }
         }
@@ -711,8 +981,8 @@ namespace PptSvgEditable
                         XmlElement a = (XmlElement)c.SelectSingleNode("*[local-name()='alpha']");
                         double alpha = a == null ? 1 : Number(a.GetAttribute("val"), 100000) / 100000;
                         XmlElement old = (XmlElement)c.ParentNode;
-                        XmlElement look = f.Picture == null ? Gradient(f, page, pr, alpha, sp.OwnerDocument) : PictureFill(pictures.Count, alpha, sp.OwnerDocument);
-                        if (f.Picture != null) pictures.Add(f);
+                        XmlElement look = f.Picture == null && f.Png == null ? Gradient(f, page, pr, alpha, sp.OwnerDocument) : PictureFill(pictures.Count, alpha, sp.OwnerDocument);
+                        if (f.Picture != null || f.Png != null) pictures.Add(f);
                         old.ParentNode.ReplaceChild(look, old);
                         any = true;
                     }
@@ -865,9 +1135,9 @@ namespace PptSvgEditable
             double range = Math.Max(hi - lo, 1e-9);
             List<double> pos = new List<double>();
             List<Stop> use = new List<Stop>();
-            Put(pos, use, 0, Sample(at, colors, lo));
+            Put(pos, use, 0, Sample(at, colors, lo + range * 1e-6));
             for (int i = 0; i < at.Count; i++) if (at[i][0] > lo && at[i][0] < hi) Put(pos, use, (at[i][0] - lo) / range, colors[i]);
-            Put(pos, use, 1, Sample(at, colors, hi));
+            Put(pos, use, 1, Sample(at, colors, hi - range * 1e-6));
             // PowerPoint 混合颜色的算法和 SVG 不同，颜色相差大的地方补几个中间色；最多 10 个，在 PowerPoint 里才好改
             while (pos.Count < 10)
             {
@@ -910,6 +1180,7 @@ namespace PptSvgEditable
         static string Draws(PPT.Application app, Fill f, Affine page)
         {
             string svg = Path.Combine(Path.GetTempPath(), "PptSvgEditable-" + Guid.NewGuid().ToString("N") + ".svg"), png = Path.ChangeExtension(svg, ".png");
+            if (f.Png != null) { System.IO.File.WriteAllBytes(png, f.Png); return png; }
             double k = Math.Sqrt(Math.Abs(page.Det));
             double zoom = Math.Max(1, Math.Min(6, 1500 / (Math.Max(f.Width, f.Height) * k))); // 每磅约 8 个像素，最大约 2000 像素
             PPT.Presentation p = app.Presentations.Add(Office.MsoTriState.msoFalse);

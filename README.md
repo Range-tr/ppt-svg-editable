@@ -20,11 +20,11 @@ PPT SVG Editable 是一个 PowerPoint 插件，让你直接在幻灯片里修改
 
 ![1. 转为可编辑；2. 选择同类；3. 照常编辑；4. 组合为 SVG](docs/images/workflow-zh.png)
 
-一张图片会拆成很多独立的部件。例如这张细胞图，转换后有 430 个对象，每一个都可以单独选中、移动和修改，标签仍是文字，可以直接改写。
+一张图片会拆成很多独立的部件。例如这张细胞图，转换后有 430 多个对象，每一个都可以单独选中、移动和修改，标签仍是文字，可以直接改写。
 
-![同一张细胞图：转换前是选中的一张图片，转换后是全部选中的 430 个对象](docs/images/parts-zh.png)
+![同一张细胞图：转换前是选中的一张图片，转换后是全部选中的 431 个对象](docs/images/parts-zh.png)
 
-全部操作都在你的电脑上完成。插件不联网，也不会改动原来的 SVG 文件。
+转换全部在你的电脑上完成，SVG 不会上传，原来的文件也不会改动。只有你点击“**检查更新**”时，插件才会联网。
 
 ## draw.io 图也能直接编辑
 
@@ -38,7 +38,11 @@ PPT SVG Editable 是一个 PowerPoint 插件，让你直接在幻灯片里修改
 
 ![15 种软件导出的图和各自的对象数量：Origin、Matplotlib、Plotly、ECharts、Vega-Lite、draw.io、Mermaid、Graphviz、Excalidraw、D3.js、Adobe Illustrator、Inkscape、MathJax、RDKit、abcjs](docs/images/sources-zh.png)
 
-PlantUML、ggplot2、gnuplot、LibreOffice、Tableau、QGIS、ChemDraw、TikZ 等软件导出的图也检查过。
+PlantUML、ggplot2、gnuplot、LibreOffice、Tableau、QGIS、ChemDraw、TikZ 等软件导出的图也检查过。压缩过的 `.svgz` 文件也能导入。
+
+**从论文 PDF 里取出来的图**，文字常常只剩字母的轮廓，在别的软件里也不能直接改写。本插件会把这些轮廓认成文字，每个词或每一行合成一个文本框。认不出来的字保持原来的形状，外观不变。
+
+**由 PNG、JPG 描成的 SVG**，整张图常常只有一条路径，只能整张移动或换颜色。本插件会按互不相连的部分拆开，每个词、方框和线条都能单独选中。描出来的文字仍是图形，不能当作文字改写。
 
 ## 和自带转换有什么不同
 
@@ -52,9 +56,11 @@ PowerPoint 自带“转换为形状”，但转换后常常要花很多时间修
 | 部分上标和下标颠倒 | 方向正确 |
 | draw.io、Mermaid 图里的文字丢掉加粗、颜色和居中，有的变成图片或黑块，有的直接消失 | 文字完整，样式不变，可以直接修改 |
 | 一个标签可能被拆成好几个文本框 | 首尾相接的碎片合并成一个文本框 |
+| 只剩轮廓的文字，每个字母都是一个单独的形状 | 认成文字，每个词或每一行是一个可以改写的文本框 |
 | `±`、`°`、`×` 等符号可能换成别的字体 | 和旁边的文字字体一致 |
 | 圆形渐变变成单一颜色，其他渐变被拉伸到错误的位置 | 颜色、方向和位置都和原图一致，仍是可以修改的 PowerPoint 渐变 |
 | 图案填充和箭头消失，整组的透明度丢失 | 都会保留 |
+| 阴影、模糊、蒙版和混合模式消失，或者变成黑块 | 外观和原图一致。这几种效果会变成图片，图里其他部分仍可编辑 |
 | 裁剪掉的内容重新露出来，例如坐标轴以外的曲线、圆形窗口以外的照片 | 仍然按原图裁剪 |
 | 横竖粗细不同的线条变成一样粗 | 粗细变化和原图一致 |
 | 画布不从 0,0 开始的图会整体偏移，画布大小不是整数的图会略微放大，线条还会偏离最多约 0.5 磅 | 位置不变，图片旋转或翻转过也一样 |
@@ -65,14 +71,14 @@ PowerPoint 自带“转换为形状”，但转换后常常要花很多时间修
 
 需要 Windows 和桌面版 PowerPoint 2019 或更新的版本，64 位、32 位均可，不需要管理员权限。
 
-1. 下载本仓库（**Code → Download ZIP**），解压整个文件夹。
+1. 打开[发布页](../../releases/latest)，下载 `ppt-svg-editable-版本号.zip`，解压整个文件夹。
 2. 保存并关闭 PowerPoint。
 3. 在解压后的文件夹里双击 **`Install.cmd`**。
 4. 打开 PowerPoint，功能区会多出“**SVG 可编辑**”选项卡。
 
 安装脚本只会把一个 DLL 复制到 `%LOCALAPPDATA%\PptSvgEditable`，并为当前 Windows 用户注册。改过的快捷键和界面语言保存在注册表 `HKEY_CURRENT_USER\Software\PptSvgEditable`。要全部卸载时，关闭 PowerPoint，双击 **`Uninstall.cmd`**。
 
-**更新到新版本**：关闭 PowerPoint，下载新版后再双击一次 `Install.cmd`，设置会保留。
+**更新到新版本**：在“**SVG 可编辑**”选项卡里点“**检查更新**”，有新版本时点“**立即更新**”，再重新打开 PowerPoint 就好了。1.1.0 和更早的版本没有这个按钮，请关闭 PowerPoint，下载新版后再双击一次 `Install.cmd`。两种方式都会保留你的设置。
 
 因为文件没有数字签名，Windows 可能提示发布者未知。这两个都是很短的文本文件，可以先用记事本打开查看。确认后选“**运行**”，或“**更多信息 → 仍要运行**”。
 
@@ -99,6 +105,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 | **对象列表** | 打开 PowerPoint 的选择窗格，按名称列出每个对象 |
 | **设置快捷键** | 查看和修改快捷键 |
 | **语言** | 选择插件的界面语言：跟随 PowerPoint、中文或 English，选完立即生效 |
+| **检查更新** | 看看 GitHub 上有没有新版本，有的话可以直接安装 |
 
 | 默认快捷键 | 功能 |
 |---|---|
@@ -128,9 +135,14 @@ PowerPoint 自己的“插入 → 图片”不经过插件，请改用“**导�
 | `src/Paint.cs` | 渐变、图案、箭头、透明度和画布大小 |
 | `src/Stroke.cs` | 粗细不匀的线条的轮廓 |
 | `src/Outline.cs` | 读取 SVG 的路径和坐标变换 |
+| `src/Fuse.cs` | 同一个图形里互相重叠的部分，合并后再填充 |
 | `src/Plain.cs`、`src/Html.cs` | 把样式表、CSS 变量、网页文字、多语言文字等 PowerPoint 读不懂的写法换成普通的写法 |
+| `src/Letters.cs`、`src/Read.cs`、`src/Slice.cs`、`src/FontFile.cs` | 把只剩轮廓的字母认成文字，拆开由位图描成的图 |
+| `src/Unite.cs`、`src/Names.cs` | 把逐字定位的文字连成一行，换成电脑上有的字体 |
+| `src/Soft.cs`、`src/Filter.cs` | 阴影、模糊、蒙版和混合模式 |
+| `src/Inline.cs` | 嵌在图里的 SVG、沿路径排列的文字、CSS 变换 |
 | `src/Clip.cs`、`src/Crop.cs` | 裁剪区域，以及图片的显示范围 |
-| `src/Loose.cs` | 转换前去掉嵌套的组，加快转换 |
+| `src/Loose.cs` | 转换前去掉嵌套的组，加快转换，并让组合后再次拆开的线条不偏移 |
 | `src/Dots.cs`、`src/Merge.cs` | 合并同一种数据点 |
 | `src/Lost.cs`、`src/Ask.cs` | 处理 PowerPoint 打不开的大型 draw.io 文件，以及询问窗口 |
 | `src/Pose.cs` | 旋转、翻转和裁剪过的图片 |
@@ -140,9 +152,10 @@ PowerPoint 自己的“插入 → 图片”不经过插件，请改用“**导�
 | `src/Combine.cs` | 把拆开的部件重新组合成一张 SVG 图片 |
 | `src/OneUndo.cs` | 让一次撤销直接回到原图 |
 | `src/Shortcuts.cs` | 快捷键及其设置窗口 |
-| `src/Package.cs` | 从演示文稿里读取原始 SVG，并生成用来套用填充的临时文件 |
+| `src/Package.cs` | 从演示文稿里读取原始 SVG 和图片，并生成用来套用填充的临时文件 |
 | `src/Confirm.cs` | 代答 PowerPoint 的确认窗口 |
 | `src/Lang.cs` | 中英文界面文字和语言设置 |
+| `src/Update.cs` | 检查更新和安装新版本 |
 | `src/Icons.cs`、`src/icons/` | 功能区图标，由 `docs/brand/make_brand.py` 绘制 |
 
 ## 反馈问题

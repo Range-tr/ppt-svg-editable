@@ -110,6 +110,7 @@ namespace PptSvgEditable
         static Dictionary<string, string> Declarations(string css, bool important)
         {
             Dictionary<string, string> r = new Dictionary<string, string>();
+            if (css.IndexOf("/*") >= 0) css = Regex.Replace(css, @"/\*.*?\*/", "", RegexOptions.Singleline);
             foreach (string d in css.Split(';'))
             {
                 int i = d.IndexOf(':');
@@ -137,10 +138,22 @@ namespace PptSvgEditable
         }
 
         // 元素自己的样式：style 属性优先，其次是样式表，最后是普通属性
+        readonly Dictionary<string, Dictionary<string, string>> inlines = new Dictionary<string, Dictionary<string, string>>();
+
+        // 同一个样式会反复用到，解析一次就记住。结果不能改动
+        Dictionary<string, string> Inline(string css)
+        {
+            Dictionary<string, string> r;
+            if (inlines.TryGetValue(css, out r)) return r;
+            if (inlines.Count > 5000) inlines.Clear();
+            inlines.Add(css, r = Declarations(css));
+            return r;
+        }
+
         string Own(XmlElement e, string name)
         {
             string v, inline = null, best = null;
-            if (e.HasAttribute("style")) Declarations(e.GetAttribute("style")).TryGetValue(name, out inline);
+            if (e.HasAttribute("style")) Inline(e.GetAttribute("style")).TryGetValue(name, out inline);
             if (inline != null && rules.Count == 0) return inline;
             int weight = -1;
             foreach (Rule r in rules)
@@ -167,6 +180,7 @@ namespace PptSvgEditable
         {
             List<XmlElement> all = new List<XmlElement>();
             foreach (XmlElement e in doc.SelectNodes("//*")) all.Add(e);
+            foreach (XmlElement e in all) if (e.NamespaceURI == Svg && e.ParentNode != null) Broken(e);
             foreach (XmlElement e in all) if (e.LocalName == "switch" && e.NamespaceURI == Svg) Choose(e);
             foreach (XmlElement e in all) if (e.LocalName == "foreignObject" && e.ParentNode != null) Web(e, false);
             Reveal();
@@ -195,14 +209,21 @@ namespace PptSvgEditable
                 foreach (XmlElement e in all) if (e.LocalName == "style" && e.NamespaceURI == Svg && e.ParentNode != null) e.ParentNode.RemoveChild(e);
                 rules.Clear(); changed = true;
             }
-            foreach (XmlElement e in all) if (e.NamespaceURI == Svg && e.ParentNode != null) Values(e);
+            foreach (XmlElement e in all) if (e.NamespaceURI == Svg && Own(e, "unicode-bidi") != null) { SetStyle(e, "unicode-bidi", "normal"); changed = true; } // bidi-override 会让 PowerPoint 连文件都存不了
+            foreach (XmlElement e in all) if (e.NamespaceURI == Svg && e.ParentNode != null) { Values(e); Turned(e); }
+            foreach (XmlElement e in all) if (e.HasAttribute("pathLength") && e.NamespaceURI == Svg && e.ParentNode != null) Measured(e);
+            Rename(all);
             foreach (XmlElement e in all)
                 if (e.NamespaceURI == Svg && e != doc.DocumentElement && e.ParentNode != null && Share(e) && !Unitless(e) && !Later(e)) { double[] port = Port(e); Percents(e, port[0], port[1]); }
             Shadows();
+            foreach (XmlElement e in all) if (e.LocalName == "text" && e.NamespaceURI == Svg && e.ParentNode != null && e.SelectSingleNode(".//*[local-name()='textPath']") != null) Along(e);
+            Canvas();
             Invisible();
             foreach (XmlElement e in all) if ((e.LocalName == "text" || e.LocalName == "tspan") && e.NamespaceURI == Svg && e.ParentNode != null) Outlined(e);
             foreach (XmlElement e in all) if (e.LocalName == "text" && e.NamespaceURI == Svg && e.ParentNode != null) Spaces(e);
+            foreach (XmlElement e in all) if (e.LocalName == "text" && e.NamespaceURI == Svg && e.ParentNode != null) Vertical(e);
             foreach (XmlElement e in all) if (e.LocalName == "text" && e.NamespaceURI == Svg && e.ParentNode != null) Level(e);
+            foreach (XmlElement e in all) if (e.LocalName == "text" && e.NamespaceURI == Svg && e.ParentNode != null) Slanted(e);
             foreach (XmlElement e in all) if (e.HasAttribute("textLength") && e.NamespaceURI == Svg && e.ParentNode != null) Fitted(e);
             foreach (XmlElement e in all) if (e.LocalName == "image" && e.NamespaceURI == Svg && e.ParentNode != null) Sharp(e);
         }
@@ -223,9 +244,80 @@ namespace PptSvgEditable
             if (first != null) { first.SetAttribute("visibility", "visible"); changed = true; }
         }
 
+        // filter: drop-shadow(…) blur(…) 这种网页写法，换成等价的滤镜
+        void Functions()
+        {
+            Dictionary<string, string> made = new Dictionary<string, string>();
+            foreach (XmlElement e in doc.SelectNodes("//*[@filter or contains(@style,'filter')]"))
+            {
+                string v = e.NamespaceURI == Svg ? Own(e, "filter") : null;
+                if (v == null || v.IndexOf('(') < 0 || v.StartsWith("url")) continue;
+                string id;
+                if (!made.TryGetValue(v, out id))
+                {
+                    XmlElement f = doc.CreateElement("filter", Svg);
+                    foreach (Match m in Regex.Matches(v, @"([a-z-]+)\(((?:[^()]|\([^()]*\))*)\)")) One(f, m.Groups[1].Value, m.Groups[2].Value.Trim(), e);
+                    id = null;
+                    if (f.HasChildNodes)
+                    {
+                        id = "pse" + next++;
+                        f.SetAttribute("id", id); f.SetAttribute("color-interpolation-filters", "sRGB");
+                        f.SetAttribute("x", "-50%"); f.SetAttribute("y", "-50%"); f.SetAttribute("width", "200%"); f.SetAttribute("height", "200%");
+                        XmlElement defs = doc.CreateElement("defs", Svg);
+                        defs.AppendChild(f); doc.DocumentElement.PrependChild(defs); ids[id] = f;
+                    }
+                    made[v] = id;
+                }
+                SetStyle(e, "filter", id == null ? "none" : "url(#" + id + ")"); changed = true;
+            }
+        }
+
+        void One(XmlElement f, string name, string a, XmlElement e)
+        {
+            double x = a.Length == 0 ? 1 : Number(a, 1, 1);
+            XmlElement s;
+            switch (name)
+            {
+                case "blur": s = Stage(f, "feGaussianBlur", "stdDeviation", Text(a.Length == 0 ? 0 : Unit(a))); break;
+                case "saturate": s = Stage(f, "feColorMatrix", "type", "saturate", "values", Text(x)); break;
+                case "grayscale": s = Stage(f, "feColorMatrix", "type", "saturate", "values", Text(1 - Math.Min(1, x))); break;
+                case "hue-rotate": s = Stage(f, "feColorMatrix", "type", "hueRotate", "values", Text(a.Length == 0 ? 0 : Degrees(a))); break;
+                case "sepia":
+                    double k = 1 - Math.Min(1, x);
+                    double[] m = { 0.393 + 0.607 * k, 0.769 - 0.769 * k, 0.189 - 0.189 * k, 0.349 - 0.349 * k, 0.686 + 0.314 * k, 0.168 - 0.168 * k, 0.272 - 0.272 * k, 0.534 - 0.534 * k, 0.131 + 0.869 * k };
+                    StringBuilder b = new StringBuilder();
+                    for (int i = 0; i < 9; i++) b.Append(Text(m[i])).Append(i % 3 == 2 ? " 0 0 " : " ");
+                    s = Stage(f, "feColorMatrix", "type", "matrix", "values", b + "0 0 0 1 0"); break;
+                case "brightness": case "contrast": case "invert": case "opacity":
+                    s = Stage(f, "feComponentTransfer");
+                    foreach (string c in name == "opacity" ? new string[] { "A" } : new string[] { "R", "G", "B" })
+                        if (name == "invert") Stage(s, "feFunc" + c, "type", "table", "tableValues", Text(Math.Min(1, x)) + " " + Text(1 - Math.Min(1, x)));
+                        else Stage(s, "feFunc" + c, "type", "linear", "slope", Text(x), "intercept", Text(name == "contrast" ? 0.5 - 0.5 * x : 0));
+                    break;
+                case "drop-shadow":
+                    List<string> far = new List<string>();
+                    string color = null;
+                    foreach (Match t in Regex.Matches(a, @"[a-zA-Z-]+\((?:[^()]|\([^()]*\))*\)|[^\s]+"))
+                        if (Regex.IsMatch(t.Value, @"^[-+.\d]")) far.Add(Text(Unit(t.Value))); else color = t.Value;
+                    if (far.Count < 2 || far.Count > 3) return;
+                    double alpha = 1;
+                    Color ink = Parse(Paints(color ?? "currentColor", e), e, ref alpha);
+                    s = Stage(f, "feDropShadow", "dx", far[0], "dy", far[1], "stdDeviation", far.Count > 2 ? far[2] : "0", "flood-color", Write(ink, 1), "flood-opacity", Text(alpha)); break;
+            }
+        }
+
+        XmlElement Stage(XmlElement up, string name, params string[] set)
+        {
+            XmlElement e = doc.CreateElement(name, Svg);
+            for (int i = 0; i < set.Length; i += 2) e.SetAttribute(set[i], set[i + 1]);
+            up.AppendChild(e);
+            return e;
+        }
+
         // PowerPoint 不认识 feDropShadow 这种阴影，引用的滤镜不存在时也会把整个图形弄丢
         void Shadows()
         {
+            Functions();
             foreach (XmlElement e in doc.SelectNodes("//*[local-name()='feDropShadow']"))
             {
                 XmlElement before = e.PreviousSibling as XmlElement;
@@ -345,6 +437,48 @@ namespace PptSvgEditable
                 }
         }
 
+        // 竖排的字，PowerPoint 只认识旧的写法 tb，还会把字母一个个竖着放。没有汉字的，换成横排再转 90 度
+        void Vertical(XmlElement text)
+        {
+            string mode = Style(text, "writing-mode") ?? "";
+            if (!mode.StartsWith("vertical") && !mode.StartsWith("sideways-rl") && !mode.StartsWith("tb")) return;
+            List<XmlElement> parts = new List<XmlElement>();
+            foreach (XmlElement t in text.SelectNodes("descendant-or-self::*")) parts.Add(t);
+            bool based = false;
+            foreach (XmlElement t in parts)
+                foreach (string name in new string[] { "dominant-baseline", "alignment-baseline" })
+                {
+                    string v = Own(t, name);
+                    if (v != null && v != "auto" && v != "baseline" && v != "inherit") based = true;
+                }
+            bool upright = false;
+            foreach (char c in text.InnerText) if (c >= 0x2E80) upright = true;
+            if (upright && !mode.StartsWith("sideways"))
+            {
+                foreach (XmlElement t in parts) foreach (string name in new string[] { "dominant-baseline", "alignment-baseline" }) if (based && Own(t, name) != null) SetStyle(t, name, "auto");
+                if (mode == "tb" && !based) return;
+                SetStyle(text, "writing-mode", "tb"); changed = true;
+                return;
+            }
+            foreach (XmlElement t in parts)
+            {
+                string x = t.GetAttribute("x"), y = t.GetAttribute("y"), dx = t.GetAttribute("dx"), dy = t.GetAttribute("dy");
+                foreach (string name in new string[] { "x", "y", "dx", "dy" }) t.RemoveAttribute(name);
+                if (t == text) { if (x == "") x = "0"; if (y == "") y = "0"; }
+                if (y != "") t.SetAttribute("x", y);
+                if (x != "") t.SetAttribute("y", Minus(x));
+                if (dy != "") t.SetAttribute("dx", dy);
+                if (dx != "") t.SetAttribute("dy", Minus(dx));
+                if (Own(t, "writing-mode") != null) SetStyle(t, "writing-mode", "lr-tb");
+            }
+            SetStyle(text, "writing-mode", "lr-tb");
+            double[] m = Metrics(Installed(Style(text, "font-family")));
+            text.SetAttribute("transform", (text.GetAttribute("transform") + " rotate(90)" + (based ? "" : " translate(0," + Text(Size(text) * (m[0] - m[1]) / 2) + ")")).Trim()); // 没有写明时，字的中间对准 x
+            changed = true;
+        }
+
+        static string Minus(string list) { return string.Join(" ", Array.ConvertAll<string, string>(list.Split(new char[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries), delegate(string v) { return v[0] == '-' ? v.Substring(1) : "-" + v.TrimStart('+'); })); }
+
         // dominant-baseline 和 alignment-baseline 规定 y 对准文字的哪个高度（ECharts、D3 常用来垂直居中），
         // PowerPoint 一律当成基线，字会偏高。算出相差的距离，直接移动文字
         void Level(XmlElement text)
@@ -431,7 +565,7 @@ namespace PptSvgEditable
         {
             Dictionary<string, string> set = e.HasAttribute("style") ? Declarations(e.GetAttribute("style")) : new Dictionary<string, string>();
             List<string> names = new List<string>(set.Keys);
-            bool any = false;
+            bool any = set.Count > 0 && Regex.IsMatch(e.GetAttribute("style"), @"/\*|(?:^|;)\s*font\s*:", RegexOptions.IgnoreCase); // 注释和 font 简写，上面读取时已经拆开
             string font;
             if (set.TryGetValue("font", out font) && Shorthand(set, Resolve(font, e))) { names = new List<string>(set.Keys); any = true; }
             foreach (string name in names)
@@ -496,6 +630,14 @@ namespace PptSvgEditable
                     return v == "transparent" || Regex.IsMatch(v, @"^rgba?\(.*[,/]\s*0*\.?0+%?\s*\)$") && v.Split(',', '/').Length != 3 ? "none" : v; // 完全透明的颜色，拆分时 PowerPoint 会画成实色
                 case "stop-color": case "color":
                     return Paints(v, e);
+                case "stroke-dasharray": case "stroke-dashoffset":
+                    if (!Regex.IsMatch(v, "[%a-z]") || v == "none" || v == "inherit") return v;
+                    double[] port = Port(e);
+                    return Regex.Replace(v, "([-+.\\d]+(?:e[-+]?\\d+)?)(%|[a-z]+)", delegate(Match m)
+                    {
+                        double n = Number(m.Groups[1].Value, 0);
+                        return Text(m.Groups[2].Value == "%" ? n / 100 * Math.Sqrt((port[0] * port[0] + port[1] * port[1]) / 2) : m.Groups[2].Value == "em" ? n * Size(e) : Unit(m.Value));
+                    });
                 case "font-size":
                     if (Regex.IsMatch(v, @"(?:em|rem|ex|ch|%)\s*$|^[a-z]", RegexOptions.IgnoreCase)) return Text(Size(e)) + "px";
                     return v;
@@ -794,6 +936,142 @@ namespace PptSvgEditable
             catch (Exception) { return false; } // 不是能读的图片
         }
 
+        // 沿着边线走的每一段：直线或三次曲线的控制点，以及长度表。圆从右边开始
+        static List<KeyValuePair<double[], double[]>> Steps(XmlElement e, List<int> starts)
+        {
+            string path = Edge(e);
+            if (e.LocalName == "circle" || e.LocalName == "ellipse")
+            {
+                Outline o = Shape(e);
+                string arc = "a" + Text(o.Width / 2) + " " + Text(o.Height / 2) + " 0 0 1 ";
+                path = Outline.Path("M" + Text(o.Left + o.Width) + " " + Text(o.Top + o.Height / 2) + arc + Text(-o.Width / 2) + " " + Text(o.Height / 2) + arc + Text(-o.Width / 2) + " " + Text(-o.Height / 2)
+                    + arc + Text(o.Width / 2) + " " + Text(-o.Height / 2) + arc + Text(o.Width / 2) + " " + Text(o.Height / 2) + "z").Data;
+            }
+            List<KeyValuePair<double[], double[]>> r = new List<KeyValuePair<double[], double[]>>();
+            double x = 0, y = 0, sx = 0, sy = 0;
+            foreach (Match m in Regex.Matches(path, "([MLCZ])([^MLCZ]*)"))
+            {
+                double[] v = Outline.Numbers(m.Groups[2].Value), p;
+                switch (m.Groups[1].Value)
+                {
+                    case "M": x = sx = v[0]; y = sy = v[1]; starts.Add(r.Count); continue;
+                    case "Z": p = new double[] { x, y, sx, sy }; break;
+                    case "L": p = new double[] { x, y, v[0], v[1] }; break;
+                    default: p = new double[] { x, y, v[0], v[1], v[2], v[3], v[4], v[5] }; break;
+                }
+                x = p[p.Length - 2]; y = p[p.Length - 1];
+                int n = p.Length == 4 ? 1 : 32;
+                double[] far = new double[n + 1], last = { p[0], p[1] };
+                for (int i = 1; i <= n; i++) { double[] at = Region.At(p, (double)i / n); far[i] = far[i - 1] + Math.Sqrt((at[0] - last[0]) * (at[0] - last[0]) + (at[1] - last[1]) * (at[1] - last[1])); last = at; }
+                if (far[n] > 0) r.Add(new KeyValuePair<double[], double[]>(p, far));
+            }
+            return r;
+        }
+
+        // pathLength 重新规定了一圈的长度（环形图常写成 100），PowerPoint 不认识
+        void Measured(XmlElement e)
+        {
+            double told = Number(e.GetAttribute("pathLength"), 0), real = 0;
+            string dash = Style(e, "stroke-dasharray");
+            if (told <= 0 || dash == null || dash == "none" || !Drawn(e)) return;
+            foreach (KeyValuePair<double[], double[]> s in Steps(e, new List<int>())) real += s.Value[s.Value.Length - 1];
+            if (real <= 0) return;
+            SetStyle(e, "stroke-dasharray", string.Join(" ", Array.ConvertAll<double, string>(Outline.Numbers(dash), delegate(double v) { return Text(v * real / told); })));
+            SetStyle(e, "stroke-dashoffset", Text(Unit(Style(e, "stroke-dashoffset") ?? "0") * real / told));
+            e.RemoveAttribute("pathLength"); changed = true;
+        }
+
+        // 只有一两段的“虚线”：环形图、进度环和描边动画都这样写。PowerPoint 转换时不看从哪里开始，换成真正的线段。
+        // 返回新的线；e 只剩填充，没有填充时去掉
+        XmlElement Pieces(XmlElement e)
+        {
+            string s = Style(e, "stroke-dasharray");
+            if (s == null || s == "none" || (Style(e, "stroke") ?? "none") == "none") return null;
+            List<double> d = new List<double>(Outline.Numbers(s));
+            if (d.Count % 2 == 1) d.AddRange(d.ToArray());
+            double sum = 0, longest = 0, whole = 0, offset = Unit(Style(e, "stroke-dashoffset") ?? "0");
+            foreach (double v in d) { if (v < 0) return null; sum += v; longest = Math.Max(longest, v); }
+            if (sum <= 0 || Edge(e).Length > 20000) return null;
+            offset = (offset % sum + sum) % sum;
+            List<int> starts = new List<int>();
+            List<KeyValuePair<double[], double[]>> steps = Steps(e, starts);
+            foreach (KeyValuePair<double[], double[]> x in steps) whole += x.Value[x.Value.Length - 1];
+            if (whole <= 0 || whole > (offset > 0 ? 4 : 1.5) * sum && whole > 3 * longest) return null;
+            StringBuilder b = new StringBuilder();
+            List<string> runs = new List<string>(); // 这条子路径画出来的各段，去掉了开头的 M
+            int now = 0; // 正在画第几段，单数是空隙
+            double rest = 0;
+            bool on = false, first = false; // 上一段还没画完；子路径一开头就在画
+            double[] home = null;
+            for (int i = 0; i < steps.Count; i++)
+            {
+                double[] p = steps[i].Key, far = steps[i].Value;
+                if (starts.Contains(i)) // 每一条子路径都从头开始
+                {
+                    now = 0; double skip = offset;
+                    while (skip >= d[now] && skip > 0) { skip -= d[now]; now = (now + 1) % d.Count; }
+                    rest = d[now] - skip; on = false; first = now % 2 == 0; home = p;
+                }
+                double from = 0, end = far[far.Length - 1];
+                while (from < end - 1e-9 * end)
+                {
+                    double to = Math.Min(end, from + rest);
+                    if (now % 2 == 0 && to > from)
+                    {
+                        double[] q = Region.Part(p, Portion(far, from), Portion(far, to));
+                        StringBuilder t = new StringBuilder(on ? runs[runs.Count - 1] : Text(q[0]) + " " + Text(q[1]));
+                        t.Append(q.Length == 4 ? 'L' : 'C');
+                        for (int k = 2; k < q.Length; k++) t.Append(Text(q[k])).Append(' ');
+                        if (on) runs[runs.Count - 1] = t.ToString(); else runs.Add(t.ToString());
+                        on = true;
+                    }
+                    rest -= to - from; from = to;
+                    if (rest <= 1e-9 * end) { now = (now + 1) % d.Count; rest = d[now]; if (now % 2 == 1) on = false; }
+                }
+                if (i + 1 < steps.Count && !starts.Contains(i + 1)) continue;
+                double slack = 1e-6 * whole; // 首尾相接的图形，最后一段和第一段是连着的
+                if (on && first && runs.Count > 1 && Math.Abs(p[p.Length - 2] - home[0]) < slack && Math.Abs(p[p.Length - 1] - home[1]) < slack)
+                {
+                    runs[0] = runs[runs.Count - 1] + runs[0].Substring(runs[0].IndexOfAny(new char[] { 'L', 'C' })); runs.RemoveAt(runs.Count - 1);
+                }
+                foreach (string t in runs) b.Append('M').Append(t);
+                runs.Clear(); on = false;
+            }
+            changed = true;
+            XmlElement line = Redraw(e, b.ToString());
+            SetStyle(line, "fill", "none"); SetStyle(line, "stroke-dasharray", "none"); SetStyle(line, "stroke-dashoffset", "0");
+            if (b.Length > 0) e.ParentNode.InsertAfter(line, e);
+            SetStyle(e, "stroke", "none"); SetStyle(e, "stroke-dasharray", "none");
+            return line;
+        }
+
+        // 导入的图片里也要先换成线段：PowerPoint 画这种虚线时起点不对
+        void Rings()
+        {
+            HashSet<string> used = new HashSet<string>();
+            foreach (XmlAttribute a in doc.SelectNodes("//@*[local-name()='href']")) if (a.Value.StartsWith("#")) used.Add(a.Value.Substring(1));
+            List<XmlElement> all = new List<XmlElement>();
+            foreach (XmlElement e in doc.SelectNodes("//*[local-name()='path' or local-name()='rect' or local-name()='circle' or local-name()='ellipse' or local-name()='line' or local-name()='polyline' or local-name()='polygon']")) all.Add(e);
+            foreach (XmlElement e in all)
+            {
+                if (e.NamespaceURI != Svg || e.ParentNode == null || e.SelectSingleNode("*") != null || used.Contains(e.GetAttribute("id"))) continue;
+                if ((Style(e, "stroke") ?? "none").StartsWith("url") || Style(e, "marker-start") != null || Style(e, "marker-mid") != null || Style(e, "marker-end") != null) continue;
+                XmlElement line = Pieces(e);
+                if (line == null) continue;
+                foreach (string name in new string[] { "clip-path", "mask" }) if (e.HasAttribute(name)) line.SetAttribute(name, e.GetAttribute(name));
+                if (Style(e, "fill") == "none") e.ParentNode.RemoveChild(e); else line.RemoveAttribute("id");
+            }
+        }
+
+        // 长度走到 at 时，曲线参数是多少
+        static double Portion(double[] far, double at)
+        {
+            int n = far.Length - 1, i = 1;
+            while (i < n && far[i] < at) i++;
+            double step = far[i] - far[i - 1];
+            return Math.Max(0, Math.Min(1, (i - 1 + (step > 0 ? (at - far[i - 1]) / step : 0)) / n));
+        }
+
         // PowerPoint 转换虚线时直接把数值乘 0.75 当作线宽的倍数，没有除以线宽。先换算好，转换后才和原图一样
         void Dashes(XmlElement e)
         {
@@ -802,9 +1080,18 @@ namespace PptSvgEditable
             double[] d = Outline.Numbers(s);
             double sum = 0, weight = Unit(Style(e, "stroke-width") ?? "1");
             foreach (double v in d) sum += v;
-            if (sum <= 0 || weight <= 0) return;
+            if (sum <= 0) { SetStyle(e, "stroke-dasharray", "none"); changed = true; return; } // 全是 0 的是实线，PowerPoint 却会画成密密的条纹
+            if (weight <= 0) return;
+            string cap = Style(e, "stroke-linecap");
+            double ends = cap == "round" || cap == "square" ? 1 : 0, widest = 0; // 圆头和方头要伸出去半个线宽，PowerPoint 却把它们算在每一段的长度里
             StringBuilder b = new StringBuilder();
-            for (int i = 0; i < d.Length * (1 + d.Length % 2); i++) b.Append(Text(Math.Max(0.01, d[i % d.Length] / weight) / 0.75)).Append(' '); // 个数为单数时重复一遍
+            for (int i = 0; i < d.Length * (1 + d.Length % 2); i++) // 个数为单数时重复一遍
+            {
+                double v = d[i % d.Length] / weight + (i % 2 == 0 ? ends : -ends);
+                if (i % 2 == 1) widest = Math.Max(widest, v);
+                b.Append(Text(Math.Min(20000, Math.Max(0.01, v) / 0.75))).Append(' '); // 再长就转换不了
+            }
+            if (cap == "square" && widest <= 0) { SetStyle(e, "stroke-dasharray", "none"); changed = true; return; } // 空隙都被盖住了
             SetStyle(e, "stroke-dasharray", b.ToString().TrimEnd());
             changed = true;
         }

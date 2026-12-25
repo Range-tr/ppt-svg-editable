@@ -1,10 +1,13 @@
 // 让转换结果更好选、更好改：合并碎片文字、收紧图片、给对象命名。
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Xml;
 using Office = Microsoft.Office.Core;
 using PPT = Microsoft.Office.Interop.PowerPoint;
 
@@ -140,6 +143,7 @@ namespace PptSvgEditable
             bool script = Math.Abs(up) > 0.02f;
             string east = f.NameFarEast, own = f.Name; // 改 Name 时会丢掉中文字体
             n.Name = own; if (HasHan(from.Text)) n.NameFarEast = own.StartsWith("+") || string.IsNullOrEmpty(own) ? east : own;
+            if (own.StartsWith("Segoe UI ")) n.NameOther = own; // 表情符号看的是这个字体，不设就跟着前一段，会变成黑白的
             n.Bold = f.Bold; n.Italic = f.Italic; n.UnderlineStyle = f.UnderlineStyle;
             n.Fill.ForeColor.RGB = f.Fill.ForeColor.RGB; n.Fill.Transparency = f.Fill.Transparency;
             n.BaselineOffset = script ? Math.Max(-1f, Math.Min(1f, up)) : 0;
@@ -152,7 +156,7 @@ namespace PptSvgEditable
             float gap = (float)(b.X - a.X) - (all.get_Characters(at, 1).BoundLeft - all.get_Characters(1, 1).BoundLeft);
             Office.Font2 last = all.get_Characters(at - 1, 1).Font;
             if (Math.Abs(gap) > 0.07f && Math.Abs(gap) < 0.5f * a.Size)
-                last.Spacing = Math.Abs(last.BaselineOffset) > 0.0001f ? gap * Fixer.Script : gap; // 上下标的间距也会缩小到 2/3
+                last.Spacing += Math.Abs(last.BaselineOffset) > 0.0001f ? gap * Fixer.Script : gap; // 上下标的间距也会缩小到 2/3
             if (turn != 0) s.Rotation = turn;
             Fixer.Place(s, box, (line - Fixer.Baseline(s.TextFrame2.TextRange)) * a.Size, 0, 0); // 加了别的字体后基线会移动
             a.End = b.End;
@@ -213,26 +217,34 @@ namespace PptSvgEditable
         public static void LowerPictures(PPT.Slide slide, List<PPT.Shape> shapes)
         {
             byte[] before = null;
-            for (int i = shapes.Count - 1, tried = 0; i >= 0 && tried < 20; i--)
+            bool[] photo = new bool[shapes.Count];
+            RectangleF[] box = null;
+            for (int i = 0; i < photo.Length; i++) photo[i] = shapes[i].Type == Office.MsoShapeType.msoPicture;
+            Stopwatch clock = Stopwatch.StartNew();
+            for (int i = shapes.Count - 1, tried = 0; i >= 0 && tried < 20 && clock.ElapsedMilliseconds < 3000; i--)
             {
                 PPT.Shape p = shapes[i];
-                if (p.Type != Office.MsoShapeType.msoPicture || !Covers(p, shapes, i)) continue;
+                if (!photo[i]) continue;
+                if (box == null) box = shapes.ConvertAll<RectangleF>(delegate(PPT.Shape s) { return new RectangleF(s.Left, s.Top, s.Width, s.Height); }).ToArray();
+                if (!Covers(box, photo, i)) continue;
                 tried++;
                 if (before == null) before = Render(slide);
                 int z = p.ZOrderPosition;
                 p.ZOrder(Office.MsoZOrderCmd.msoSendToBack);
                 if (Same(before, Render(slide))) continue;
-                p.ZOrder(Office.MsoZOrderCmd.msoBringToFront);
-                while (p.ZOrderPosition > z) p.ZOrder(Office.MsoZOrderCmd.msoSendBackward);
+                if (z > slide.Shapes.Count / 2) // 从近的一头挪回去
+                {
+                    p.ZOrder(Office.MsoZOrderCmd.msoBringToFront);
+                    while (p.ZOrderPosition > z) p.ZOrder(Office.MsoZOrderCmd.msoSendBackward);
+                }
+                else while (p.ZOrderPosition < z) p.ZOrder(Office.MsoZOrderCmd.msoBringForward);
             }
         }
 
-        static bool Covers(PPT.Shape p, List<PPT.Shape> shapes, int index)
+        static bool Covers(RectangleF[] box, bool[] photo, int index)
         {
-            RectangleF r = new RectangleF(p.Left, p.Top, p.Width, p.Height);
             for (int i = 0; i < index; i++)
-                if (shapes[i].Type != Office.MsoShapeType.msoPicture
-                    && r.IntersectsWith(new RectangleF(shapes[i].Left, shapes[i].Top, shapes[i].Width + 0.01f, shapes[i].Height + 0.01f))) return true;
+                if (!photo[i] && box[index].IntersectsWith(new RectangleF(box[i].Left, box[i].Top, box[i].Width + 0.01f, box[i].Height + 0.01f))) return true;
             return false;
         }
 
@@ -245,10 +257,19 @@ namespace PptSvgEditable
             List<PPT.Shape> all = new List<PPT.Shape>();
             List<float[]> known = new List<float[]>(); // 中心 x、y，偏移 x、y
             Dictionary<int, float[]> own = new Dictionary<int, float[]>();
-            foreach (PPT.Shape s in shapes)
+            foreach (PPT.Shape s in shapes) if (s.Type == Office.MsoShapeType.msoFreeform && Math.Abs(s.Rotation) <= 0.01f) all.Add(s);
+            Dictionary<int, float[]> spans = all.Count > 400 ? Spans((PPT.Slide)all[0].Parent) : null; // 逐个读顶点很慢，形状多时从文件里一次读出
+            foreach (PPT.Shape s in all)
             {
-                if (s.Type != Office.MsoShapeType.msoFreeform || Math.Abs(s.Rotation) > 0.01f) continue;
-                all.Add(s);
+                float[] span;
+                if (spans != null)
+                {
+                    if (!spans.TryGetValue(s.Id, out span)) continue;
+                    float l = s.Left, t = s.Top, w = s.Width, h = s.Height, ex = Slip(l + span[0] * w, l + span[1] * w, l, w), ey = Slip(t + span[2] * h, t + span[3] * h, t, h);
+                    if (float.IsNaN(ex) || float.IsNaN(ey)) continue;
+                    known.Add(own[s.Id] = new float[] { l + w / 2, t + h / 2, ex, ey });
+                    continue;
+                }
                 int n = s.Nodes.Count;
                 if (n < 2 || n > 200) continue;
                 float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue;
@@ -288,6 +309,36 @@ namespace PptSvgEditable
         }
 
         // 最小二乘直线，返回截距和斜率。位置太集中时只取平均值。
+        // 每个形状的顶点在外框里占的范围：左、右、上、下，外框是 0 到 1
+        static Dictionary<int, float[]> Spans(PPT.Slide slide)
+        {
+            Dictionary<int, float[]> r = new Dictionary<int, float[]>();
+            try
+            {
+                foreach (XmlElement sp in Package.SlideXml(slide).SelectNodes("//*[local-name()='sp']"))
+                {
+                    XmlElement name = (XmlElement)sp.SelectSingleNode("*/*[local-name()='cNvPr']"), path = (XmlElement)sp.SelectSingleNode("*[local-name()='spPr']/*[local-name()='custGeom']/*[local-name()='pathLst']/*[local-name()='path']");
+                    int id;
+                    double w, h;
+                    if (name == null || path == null || path.NextSibling != null || !int.TryParse(name.GetAttribute("id"), out id) || !Value(path, "w", out w) || !Value(path, "h", out h)) continue;
+                    double x0 = double.MaxValue, y0 = double.MaxValue, x1 = double.MinValue, y1 = double.MinValue, x, y;
+                    foreach (XmlElement p in path.SelectNodes(".//*[local-name()='pt']"))
+                    {
+                        if (!Value(p, "x", out x) || !Value(p, "y", out y)) { x0 = double.MaxValue; break; }
+                        x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); y0 = Math.Min(y0, y); y1 = Math.Max(y1, y);
+                    }
+                    if (x0 > x1) continue;
+                    if (w <= 0) { w = 1; x0 = x1 = 0; }
+                    if (h <= 0) { h = 1; y0 = y1 = 0; }
+                    r[id] = new float[] { (float)(x0 / w), (float)(x1 / w), (float)(y0 / h), (float)(y1 / h) };
+                }
+            }
+            catch (Exception) { return null; }
+            return r;
+        }
+
+        static bool Value(XmlElement e, string name, out double v) { return double.TryParse(e.GetAttribute(name), NumberStyles.Float, CultureInfo.InvariantCulture, out v); }
+
         static float[] Line(List<float[]> p, int x, int y)
         {
             double mx = 0, my = 0, xx = 0, xy = 0;

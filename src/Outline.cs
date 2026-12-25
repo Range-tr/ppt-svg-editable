@@ -43,6 +43,11 @@ namespace PptSvgEditable
         {
             Affine m = Identity;
             if (string.IsNullOrEmpty(text)) return m;
+            if (text.StartsWith("matrix(", StringComparison.Ordinal) && text.IndexOf(')') == text.Length - 1) // 最常见的写法，不用正则表达式，快得多
+            {
+                double[] v = Outline.Numbers(text.Substring(7, text.Length - 8));
+                return v.Length == 6 ? new Affine(v[0], v[1], v[2], v[3], v[4], v[5]) : m;
+            }
             foreach (Match x in Regex.Matches(text, @"(\w+)\s*\(([^)]*)\)"))
             {
                 double[] v = Outline.Numbers(x.Groups[2].Value);
@@ -78,7 +83,8 @@ namespace PptSvgEditable
         readonly StringBuilder data = new StringBuilder();
 
         /// <summary>整理过的路径，只含 M、L、C、Z 和绝对坐标。</summary>
-        public string Data { get { return data.ToString(); } }
+        public string Data { get { return whole ?? (whole = data.ToString()); } }
+        string whole; // 读取时路径已经完整
 
         void Write(char c, params double[] v)
         {
@@ -96,8 +102,49 @@ namespace PptSvgEditable
         {
             List<double> r = new List<double>();
             if (s != null)
-                foreach (Match m in Regex.Matches(s, @"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")) r.Add(double.Parse(m.Value, CultureInfo.InvariantCulture));
+                for (int at = 0, end; (end = Next(s, ref at)) > 0; at = end) r.Add(double.Parse(s.Substring(at, end - at), NumberStyles.Float, CultureInfo.InvariantCulture));
             return r.ToArray();
+        }
+
+        /// <summary>从 at 开始找下一个数字，at 改为它的开头，返回它的末尾；没有了返回 0。一张图里有几十万个数字，用正则表达式找太慢。</summary>
+        public static int Next(string s, ref int at)
+        {
+            for (int i = at; i < s.Length; i++)
+            {
+                int j = i;
+                if (s[j] == '+' || s[j] == '-') j++;
+                int whole = j;
+                while (j < s.Length && s[j] >= '0' && s[j] <= '9') j++;
+                bool digits = j > whole;
+                if (j < s.Length && s[j] == '.')
+                {
+                    int part = j + 1;
+                    while (part < s.Length && s[part] >= '0' && s[part] <= '9') part++;
+                    if (digits || part > j + 1) { j = part; digits = true; }
+                }
+                if (!digits) continue;
+                if (j < s.Length && (s[j] == 'e' || s[j] == 'E'))
+                {
+                    int k = j + 1;
+                    if (k < s.Length && (s[k] == '+' || s[k] == '-')) k++;
+                    int power = k;
+                    while (k < s.Length && s[k] >= '0' && s[k] <= '9') k++;
+                    if (k > power) j = k;
+                }
+                at = i;
+                return j;
+            }
+            return 0;
+        }
+
+        /// <summary>把每个数字换成另一个，其余的字符不动。change 的第二个参数是第几个数字。</summary>
+        public static string Change(string s, Func<double, int, string> change)
+        {
+            StringBuilder b = new StringBuilder(s.Length + 16);
+            int from = 0, n = 0;
+            for (int at = 0, end; (end = Next(s, ref at)) > 0; at = from = end)
+                b.Append(s, from, at - from).Append(change(double.Parse(s.Substring(at, end - at), NumberStyles.Float, CultureInfo.InvariantCulture), n++));
+            return b.Append(s, from, s.Length - from).ToString();
         }
 
         void Grow(double px, double py)
@@ -173,15 +220,32 @@ namespace PptSvgEditable
             data.Append('Z');
         }
 
+        static readonly char[] Letters = "MmLlHhVvCcSsQqTtAaZz".ToCharArray();
+
+        [ThreadStatic] static Dictionary<string, Outline> known;
+
+        /// <summary>同样的路径（例如反复引用的字形）只解析一次。</summary>
         public static Outline Path(string d)
+        {
+            if (d == null || d.Length < 15 || d.Length > 5000) return Read(d);
+            Outline o;
+            if (known == null || known.Count > 3000) known = new Dictionary<string, Outline>();
+            if (!known.TryGetValue(d, out o)) known.Add(d, o = Read(d));
+            return o;
+        }
+
+        static Outline Read(string d)
         {
             Outline o = new Outline();
             char last = ' ';
             double hx = 0, hy = 0; // 上一段的控制点，S 和 T 用
-            foreach (Match m in Regex.Matches(d ?? "", @"([MmLlHhVvCcSsQqTtAaZz])([^MmLlHhVvCcSsQqTtAaZz]*)"))
+            d = d ?? "";
+            for (int next, begin = d.IndexOfAny(Letters); begin >= 0; begin = next)
             {
-                char c = m.Groups[1].Value[0], k = char.ToUpperInvariant(c);
-                double[] v = k == 'A' ? ArcNumbers(m.Groups[2].Value) : Numbers(m.Groups[2].Value);
+                next = d.IndexOfAny(Letters, begin + 1);
+                string rest = d.Substring(begin + 1, (next < 0 ? d.Length : next) - begin - 1);
+                char c = d[begin], k = char.ToUpperInvariant(c);
+                double[] v = k == 'A' ? ArcNumbers(rest) : Numbers(rest);
                 if (k == 'Z') { o.Close(); last = 'Z'; continue; }
                 int n = k == 'H' || k == 'V' ? 1 : k == 'C' ? 6 : k == 'S' || k == 'Q' ? 4 : k == 'A' ? 7 : 2;
                 for (int i = 0; i + n <= v.Length; i += n)

@@ -20,11 +20,11 @@ PPT SVG Editable is a PowerPoint add-in that lets you edit **existing SVG figure
 
 ![1. Make Editable. 2. Select Similar. 3. Edit as usual. 4. Combine to SVG.](docs/images/workflow-en.png)
 
-One picture becomes many separate parts. This cell turns into 430 objects, and you can select, move and edit each one on its own. Labels stay text, so you can retype them.
+One picture becomes many separate parts. This cell turns into more than 430 objects, and you can select, move and edit each one on its own. Labels stay text, so you can retype them.
 
-![The same cell before converting, selected as one picture, and after converting, with all 430 objects selected](docs/images/parts-en.png)
+![The same cell before converting, selected as one picture, and after converting, with all 431 objects selected](docs/images/parts-en.png)
 
-Everything happens on your computer. The add-in makes no network connections, and the original SVG file is never changed.
+Everything is converted on your computer. Your SVG files are not uploaded or changed. The add-in goes online only when you click **Check for Updates**.
 
 ## Edit draw.io diagrams in place
 
@@ -38,7 +38,11 @@ Charts, flowcharts, illustrations, formulas, molecules and even sheet music can 
 
 ![Figures from 15 programs with their object counts: Origin, Matplotlib, Plotly, ECharts, Vega-Lite, draw.io, Mermaid, Graphviz, Excalidraw, D3.js, Adobe Illustrator, Inkscape, MathJax, RDKit and abcjs](docs/images/sources-en.png)
 
-Figures from PlantUML, ggplot2, gnuplot, LibreOffice, Tableau, QGIS, ChemDraw, TikZ and others have been checked too.
+Figures from PlantUML, ggplot2, gnuplot, LibreOffice, Tableau, QGIS, ChemDraw, TikZ and others have been checked too. Compressed `.svgz` files can also be imported.
+
+**Figures taken from a paper in PDF form** often keep only the outlines of their letters, so the text cannot be retyped in other programs either. This add-in recognizes those outlines and turns each word or line into one text box. Characters it cannot recognize keep their shape and look the same.
+
+**An SVG traced from a PNG or JPG** is often one single path, so you can only move or recolor the whole picture. This add-in splits it where the parts do not touch, so you can select each word, box and line on its own. Traced lettering stays a shape and cannot be retyped as text.
 
 ## Why not the built-in conversion?
 
@@ -52,9 +56,11 @@ PowerPoint can already convert an SVG with *Convert to Shape*, but the result of
 | Some superscripts and subscripts are swapped | They point the right way |
 | Text in draw.io and Mermaid figures loses its bold type, color and centering, turns into bitmaps or black boxes, or disappears | All of the text is there with its style, ready to edit |
 | One label may be split into several boxes | Adjoining pieces become one text box |
+| Text saved as outlines leaves every letter as a separate shape | It is recognized, and each word or line becomes one text box |
 | `±`, `°`, `×` and similar characters may switch to another font | They keep the font of the surrounding text |
 | Round gradients turn into one flat color, and other gradients are stretched to the wrong place | Colors, direction and position match, and they stay editable PowerPoint gradients |
 | Pattern fills and arrowheads disappear, and the transparency of a group is lost | They are kept |
+| Shadows, blurs, masks and blend modes disappear or turn into black boxes | They look like the original. These effects become pictures, and the rest of the figure stays editable |
 | Clipped content shows again, such as curves outside the axes or a photo outside its round window | It stays clipped as in the original |
 | A line that is thick in one direction and thin in the other becomes the same width everywhere | It keeps its shape |
 | The figure shifts when the canvas does not start at 0,0, is slightly enlarged when its size is not a whole number, and lines drift by up to about 0.5 pt | Everything stays in place, also when the picture is rotated or flipped |
@@ -65,14 +71,14 @@ PowerPoint can already convert an SVG with *Convert to Shape*, but the result of
 
 You need Windows and desktop PowerPoint 2019 or later, 64-bit or 32-bit. Administrator rights are not required.
 
-1. Download this repository (**Code → Download ZIP**) and unzip the whole folder.
+1. Open the [release page](../../releases/latest), download `ppt-svg-editable-<version>.zip` and unzip the whole folder.
 2. Save your work and close PowerPoint.
 3. Double-click **`Install.cmd`** in the unzipped folder.
 4. Open PowerPoint. A new **SVG Editable** tab appears on the ribbon.
 
 The script copies one DLL to `%LOCALAPPDATA%\PptSvgEditable` and registers it for your Windows account only. Changed shortcut keys and the interface language are saved in the registry under `HKEY_CURRENT_USER\Software\PptSvgEditable`. To remove everything, close PowerPoint and double-click **`Uninstall.cmd`**.
 
-**To update**, close PowerPoint, download the new version and double-click `Install.cmd` again. Your settings are kept.
+**To update**, click **Check for Updates** on the **SVG Editable** tab. If there is a new version, click **Update now** and reopen PowerPoint. Version 1.1.0 and earlier do not have this button: close PowerPoint, download the new version and double-click `Install.cmd` again. Your settings are kept either way.
 
 Windows may warn that the publisher is unknown, because the files are not signed. Both are short text files that you can open in Notepad to check. To go on, choose **Run**, or **More info → Run anyway**.
 
@@ -99,6 +105,7 @@ If every program on your computer runs as administrator (UAC is off, or you use 
 | **Object List** | Opens PowerPoint's selection pane, where each object is listed by name |
 | **Shortcuts** | Shows and changes the shortcut keys |
 | **Language** | Sets the language of the add-in: same as PowerPoint, Chinese or English. It changes at once |
+| **Check for Updates** | Looks for a newer version on GitHub and can install it for you |
 
 | Default shortcut | Command |
 |---|---|
@@ -128,9 +135,14 @@ Try it with the files in [`examples`](examples). They include figures made with 
 | `src/Paint.cs` | Gradients, patterns, arrowheads, transparency and canvas size |
 | `src/Stroke.cs` | Outlines of lines whose width is not even |
 | `src/Outline.cs` | Reads SVG paths and transforms |
+| `src/Fuse.cs` | Joins overlapping parts of one shape so they stay filled |
 | `src/Plain.cs`, `src/Html.cs` | Rewrite style sheets, CSS variables, HTML text, text in several languages and other things PowerPoint cannot read |
+| `src/Letters.cs`, `src/Read.cs`, `src/Slice.cs`, `src/FontFile.cs` | Recognize letters that are only outlines, and split traced pictures into parts |
+| `src/Unite.cs`, `src/Names.cs` | Join letters placed one by one into lines, and pick installed fonts |
+| `src/Soft.cs`, `src/Filter.cs` | Shadows, blurs, masks and blend modes |
+| `src/Inline.cs` | SVGs inside the figure, text along a path, CSS transforms |
 | `src/Clip.cs`, `src/Crop.cs` | Clipping regions, and the visible part of images |
-| `src/Loose.cs` | Removes nested groups before converting, which makes it faster |
+| `src/Loose.cs` | Removes nested groups before converting, which makes it faster and keeps lines in place when a combined figure is split again |
 | `src/Dots.cs`, `src/Merge.cs` | Merge matching data points |
 | `src/Lost.cs`, `src/Ask.cs` | Handle draw.io files too large for PowerPoint, and the question window |
 | `src/Pose.cs` | Rotated, flipped and cropped pictures |
@@ -140,9 +152,10 @@ Try it with the files in [`examples`](examples). They include figures made with 
 | `src/Combine.cs` | Combines the pieces back into one SVG picture |
 | `src/OneUndo.cs` | Makes one Undo go straight back to the original |
 | `src/Shortcuts.cs` | Shortcut keys and their settings window |
-| `src/Package.cs` | Reads the original SVG from the presentation and builds the temporary file used to apply fills |
+| `src/Package.cs` | Reads the original SVG and pictures from the presentation and builds the temporary file used to apply fills |
 | `src/Confirm.cs` | Answers PowerPoint's confirmation box |
 | `src/Lang.cs` | Chinese and English interface text, and the language setting |
+| `src/Update.cs` | Checks for updates and installs them |
 | `src/Icons.cs`, `src/icons/` | Ribbon icons, drawn by `docs/brand/make_brand.py` |
 
 ## Reporting a problem
